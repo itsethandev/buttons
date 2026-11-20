@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "its-checks",
+      "name": "buttons",
       "dependencies": {
         "@clack/prompts": "1.8.1",
         "effect": "4.1.1",

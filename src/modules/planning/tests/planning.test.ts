@@ -119,7 +119,7 @@ await test("updates remove old declarations even when a bundle remains selected"
   assert.equal(pkg.devDependencies.old, undefined);
   assert.equal(pkg.devDependencies.current, "2");
   assert.equal(pkg.scripts.retired, undefined);
-  assert.match(defined(pkg.scripts["its-checks:check"]), /echo new/);
+  assert.match(defined(pkg.scripts["buttons:check"]), /echo new/);
 });
 await test("multiple sources compose independent contributions; identical dependencies coalesce", async (t) => {
   const f = await fixture(t);

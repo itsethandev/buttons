@@ -171,7 +171,7 @@ for (const relative of [
   "node_modules/foo",
   ".git/config",
   "C:\\bad",
-  ".its-checks.json",
+  ".buttons.json",
   "package.json",
 ]) {
   await test(`unsafe or reserved target ${relative}`, async (t) => {

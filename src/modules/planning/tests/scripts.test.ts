@@ -310,9 +310,9 @@ await test("deselection rebuilds shared scripts, restores original bytes and rem
   const one = await f.plan(["base", "b"], "npm", {
     previousBundles: known.bundles,
   });
-  assert.equal(manifest(one).scripts["its-checks:check"], manifest(p).scripts["its-checks:check"]);
+  assert.equal(manifest(one).scripts["buttons:check"], manifest(p).scripts["buttons:check"]);
   assert.equal(manifest(one).scripts.prepare, undefined);
-  assert.equal(manifest(one).scripts["its-checks:prepare"], undefined);
+  assert.equal(manifest(one).scripts["buttons:prepare"], undefined);
   await f.materialize(one);
   const none = await f.plan(empty, "npm", { previousBundles: known.bundles });
   assert.deepEqual(manifest(none).scripts, { check: original, other: "echo other" });
@@ -327,27 +327,24 @@ await test("edited helpers are normal replacement conflicts, not inferred comman
   await f.add("base", { name: "Base", scripts: { check: "echo prescribed" } });
   const first = await f.plan();
   const scripts = manifest(first).scripts;
-  scripts["its-checks:check"] = "echo locally edited";
+  scripts["buttons:check"] = "echo locally edited";
   await f.writeScripts(scripts);
   const p = await f.plan();
-  const helper = defined(p.packageEntries.find((entry) => entry.name === "its-checks:check"));
+  const helper = defined(p.packageEntries.find((entry) => entry.name === "buttons:check"));
   assert.equal(helper.kind, "replacement");
   assert.equal(helper.conflict, true);
   assert.equal(p.requiresConfirmation, true);
   assert.equal(manifest(p).scripts.check, scripts.check);
-  assert.equal(
-    manifest(p).scripts["its-checks:check"],
-    manifest(first).scripts["its-checks:check"],
-  );
+  assert.equal(manifest(p).scripts["buttons:check"], manifest(first).scripts["buttons:check"]);
 });
 await test("edited public references and unowned reserved helpers fail actionably without mutation", async (t) => {
   const f = await setup(t);
   await f.add("base", { name: "Base", scripts: { check: "echo managed" } });
   for (const scripts of [
-    { check: "npm run its-checks:check && echo edited" },
-    { check: "(echo old) && npm run its-checks:check" },
-    { check: "echo original", "its-checks:check": "echo collision" },
-    { "its-checks:check": "echo collision" },
+    { check: "npm run buttons:check && echo edited" },
+    { check: "(echo old) && npm run buttons:check" },
+    { check: "echo original", "buttons:check": "echo collision" },
+    { "buttons:check": "echo collision" },
   ]) {
     await f.writeScripts(scripts);
     const before = await snapshot(f.project);
@@ -357,8 +354,8 @@ await test("edited public references and unowned reserved helpers fail actionabl
     );
     assert.deepEqual(await snapshot(f.project), before);
   }
-  await f.add("base", { name: "Base", scripts: { "its-checks:custom": "echo forbidden" } });
-  await assert.rejects(f.plan(), /reserved its-checks: namespace/);
+  await f.add("base", { name: "Base", scripts: { "buttons:custom": "echo forbidden" } });
+  await assert.rejects(f.plan(), /reserved buttons: namespace/);
 });
 await test("all target manager runners execute and exact wrappers migrate safely between managers", async (t) => {
   const f = await setup(t);
@@ -377,18 +374,18 @@ await test("all target manager runners execute and exact wrappers migrate safely
     const p = await f.plan(selected, manager);
     assert.equal(
       defined(manifest(p).scripts.check).split(" && ").at(-1),
-      `${manager} run its-checks:check`,
+      `${manager} run buttons:check`,
     );
     await f.materialize(p);
     assert.equal(f.execute(p, "check").stdout, "original\nreplacement\n");
     const prepared = f.execute(p, "prepare");
     assert.equal(prepared.status, 0, prepared.stderr);
     assert.equal(prepared.stdout, "prepared\n");
-    assert.equal(manifest(p).scripts.prepare, `${manager} run its-checks:prepare`);
+    assert.equal(manifest(p).scripts.prepare, `${manager} run buttons:prepare`);
     assert.ok((await f.plan(selected, manager)).files.every((file) => file.kind === "noop"));
   }
   assert.equal(
     await fs.readFile(path.join(f.project, "runner.log"), "utf8"),
-    "npm run its-checks:check\nnpm run its-checks:prepare\npnpm run its-checks:check\npnpm run its-checks:prepare\nyarn run its-checks:check\nyarn run its-checks:prepare\nbun run its-checks:check\nbun run its-checks:prepare\n",
+    "npm run buttons:check\nnpm run buttons:prepare\npnpm run buttons:check\npnpm run buttons:prepare\nyarn run buttons:check\nyarn run buttons:prepare\nbun run buttons:check\nbun run buttons:prepare\n",
   );
 });

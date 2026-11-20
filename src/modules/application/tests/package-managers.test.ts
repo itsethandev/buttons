@@ -76,7 +76,7 @@ await test("manager evidence asks on absent, malformed, conflicting declarations
   }
   assert.equal(
     parseManifest(Buffer.from(state.base64, "base64").toString()).scripts.check,
-    "pnpm run its-checks:check",
+    "pnpm run buttons:check",
   );
   await put(f.project, "package.json", { packageManager: "unknown@1" });
   assert.equal((await run(resolveTargetManager(f.project))).kind, "question");
@@ -187,7 +187,7 @@ for (const manager of managers) {
       );
       assert.ok(failed.message.includes(`rerun ${manager} install`));
       assert.equal(await fs.readFile(path.join(f.project, "package.json"), "utf8"), approved);
-      assert.ok((await fs.readFile(path.join(f.project, ".its-checks.json"), "utf8")).length > 0);
+      assert.ok((await fs.readFile(path.join(f.project, ".buttons.json"), "utf8")).length > 0);
       assert.equal(
         await fs.readFile(path.join(f.project, "node_modules/.package-lock.json"), "utf8"),
         "native metadata",

@@ -1,4 +1,4 @@
-# its-checks: managed
+# buttons: managed
 name: Quality
 on:
   pull_request:

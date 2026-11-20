@@ -105,7 +105,7 @@ await test(
   async (t) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "its-policy-compat-"));
     t.after(() =>
-      (process.env.ITS_CHECKS_KEEP_FIXTURES ?? "").length > 0
+      (process.env.BUTTONS_KEEP_FIXTURES ?? "").length > 0
         ? console.error(`Fixture: ${root}`)
         : fs.rm(root, { recursive: true, force: true }),
     );
@@ -305,7 +305,7 @@ await test(
     assert.equal(installs, 5);
     assert.equal(
       await fs.readFile(path.join(project, ".husky/pre-commit"), "utf8"),
-      "# its-checks: managed\nnode --run check\n",
+      "# buttons: managed\nnode --run check\n",
     );
     t.diagnostic(
       `Audited ${baselineAudit} baseline and ${combinedAudit} combined installed manifests; 5 normal npm adapter installs; real Oxfmt/Oxlint check/fix + Husky pass/fail; Actions file application only (not executed)`,

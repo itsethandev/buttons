@@ -1,10 +1,10 @@
 {
-  "name": "its-checks",
-  "version": "0.1.0-beta.22",
+  "name": "buttons",
+  "version": "0.1.0-beta.23",
   "private": true,
   "license": "MIT",
   "bin": {
-    "its-checks": "bin/its-checks.js"
+    "buttons": "bin/buttons.js"
   },
   "files": [
     "bin",
@@ -15,16 +15,16 @@
   ],
   "type": "module",
   "scripts": {
-    "check": "bun run its-checks:check",
-    "fmt": "bun run its-checks:fmt",
-    "fmt:check": "bun run its-checks:fmt:check",
-    "its-checks:check": "(\nnode --run fmt:check && node --run lint\n\n)",
-    "its-checks:fmt": "(\noxfmt .\n\n)",
-    "its-checks:fmt:check": "(\noxfmt --check .\n\n)",
-    "its-checks:lint": "(\neffect-tsgo oxlint --deny-warnings .\n\n) && (\ndepcruise .\n\n)",
-    "its-checks:lint:fix": "(\neffect-tsgo oxlint --fix --deny-warnings .\n\n) && (\ndepcruise .\n\n)",
-    "lint": "bun run its-checks:lint",
-    "lint:fix": "bun run its-checks:lint:fix",
+    "buttons:check": "(\nnode --run fmt:check && node --run lint\n\n)",
+    "buttons:fmt": "(\noxfmt .\n\n)",
+    "buttons:fmt:check": "(\noxfmt --check .\n\n)",
+    "buttons:lint": "(\neffect-tsgo oxlint --deny-warnings .\n\n) && (\ndepcruise .\n\n)",
+    "buttons:lint:fix": "(\neffect-tsgo oxlint --fix --deny-warnings .\n\n) && (\ndepcruise .\n\n)",
+    "check": "bun run buttons:check",
+    "fmt": "bun run buttons:fmt",
+    "fmt:check": "bun run buttons:fmt:check",
+    "lint": "bun run buttons:lint",
+    "lint:fix": "bun run buttons:lint:fix",
     "test": "bun test ./src/modules/*/tests/*.test.ts ./test/*.test.ts",
     "test:cli": "python3 test/cli.pty.py",
     "test:managers": "bun test --timeout=120000 --max-concurrency=1 ./src/modules/application/tests/real-managers.integration.ts",

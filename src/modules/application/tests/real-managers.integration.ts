@@ -54,7 +54,7 @@ for (const manager of ["npm", "pnpm", "yarn", "bun"] as PackageManager[]) {
     `${manager}: real install/update/remove/rerun/failure/retry/lifecycle/wrappers`,
     { timeout: 120000 },
     async (t) => {
-      const root = await fs.mkdtemp(path.join(os.tmpdir(), `its-checks-real-${manager}-`));
+      const root = await fs.mkdtemp(path.join(os.tmpdir(), `buttons-real-${manager}-`));
       t.after(() => fs.rm(root, { recursive: true, force: true }));
       const project = path.join(root, "project"),
         policy = path.join(root, "policy");
@@ -176,7 +176,7 @@ for (const manager of ["npm", "pnpm", "yarn", "bun"] as PackageManager[]) {
       assert.equal(failed.phase, "dependencies");
       assert.match(failed.message, manager === "pnpm" ? /missing\.tgz/ : /42|postinstall/);
       assert.ok(failed.message.includes(`rerun ${manager} install`));
-      assert.ok((await fs.readFile(path.join(project, ".its-checks.json"), "utf8")).length > 0);
+      assert.ok((await fs.readFile(path.join(project, ".buttons.json"), "utf8")).length > 0);
       assert.equal(
         object(json(await fs.readFile(path.join(project, ".oxlintrc.json"), "utf8")).rules)[
           "no-debugger"

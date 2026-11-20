@@ -17,7 +17,7 @@ policy/
 Commit declarations and native UTF-8 files, then consume the repository:
 
 ```sh
-npx --yes 'ItsEthanDev/its-checks' add YOUR-USERNAME/policies
+npx --yes 'ItsEthanDev/buttons' add YOUR-USERNAME/policies
 ```
 
 Policy updates become available through the explicit `update` operation. Uncommitted edits and CLI upgrades do not change pinned policy content.
@@ -73,7 +73,7 @@ Every file contribution declares `source`, `target`, and `operation`:
 | `replace` | Write the complete declared file                   | Propose deleting it if no selected bundle supplies it           |
 | `compose` | Combine declared JSON fields using the rules below | Remove managed contributions; leave seeded and unrelated fields |
 
-`source` must be under the bundle's `files/`; `target` is relative to the target project. Paths must not escape the project or traverse `.git`, `node_modules`, or symlinks. Root `package.json` and `.its-checks.json` use dedicated contracts and cannot be file targets. Set `executable: true` when the output needs executable permissions; source-file mode is not an ownership declaration.
+`source` must be under the bundle's `files/`; `target` is relative to the target project. Paths must not escape the project or traverse `.git`, `node_modules`, or symlinks. Root `package.json` and `.buttons.json` use dedicated contracts and cannot be file targets. Set `executable: true` when the output needs executable permissions; source-file mode is not an ownership declaration.
 
 For typed inputs or composition, declare `format: "json"` or `"jsonc"`. Composition requires an object document. Seed/replace can write other UTF-8 formats, including Markdown, YAML, shell hooks, and extensionless files. The CLI does not infer behavior from filenames.
 
@@ -184,7 +184,7 @@ Overlapping complete-file operations must be compatible and identical, including
 
 Use `dependencies`, `devDependencies`, and `scripts` in `bundle.json`, not a complete package manifest. Unrelated package fields and scripts remain intact. Identical dependency requirements coalesce; different strings fail without version-range resolution. If the same requirement appears in both dependency sections across bundles, the production section wins. These rules govern bundle contributions; existing project values at contributed package keys are replaced through the reviewed plan.
 
-A script string contributes a command. Commands run in deterministic dependency-first order, with unrelated bundles ordered by source-qualified ID; exact duplicates coalesce. Existing project commands run before policy commands. Generated `its-checks:<script>` helpers and recognizable public wrappers let reruns replace policy commands without tracking their previous contents. That helper namespace is reserved. Edited wrappers that cannot be recognized fail rather than trigger a shell rewrite.
+A script string contributes a command. Commands run in deterministic dependency-first order, with unrelated bundles ordered by source-qualified ID; exact duplicates coalesce. Existing project commands run before policy commands. Generated `buttons:<script>` helpers and recognizable public wrappers let reruns replace policy commands without tracking their previous contents. That helper namespace is reserved. Edited wrappers that cannot be recognized fail rather than trigger a shell rewrite.
 
 Replace one source-local bundle's ordinary command without adding a second pass:
 

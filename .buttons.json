@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "sources": [
     {
-      "repository": "itsethandev/its-checks",
+      "repository": "itsethandev/buttons",
       "commit": "29cd18991781564d52908627f645679d8c04aad5",
       "bundles": [
         "dependency-cruiser",

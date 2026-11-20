@@ -143,7 +143,7 @@ await test("a failed install leaves saved revisions unchanged", async (t) => {
     dependencies: () => ready,
   };
   await run(setup(options));
-  const prior = await fs.readFile(path.join(f.project, ".its-checks.json"), "utf8");
+  const prior = await fs.readFile(path.join(f.project, ".buttons.json"), "utf8");
   const store: SourceStore = {
     resolve: (repository, commit) =>
       Effect.succeed({ repository, commit: commit ?? "b".repeat(40), root: f.policy }),
@@ -162,7 +162,7 @@ await test("a failed install leaves saved revisions unchanged", async (t) => {
     ),
     /install failed/,
   );
-  assert.equal(await fs.readFile(path.join(f.project, ".its-checks.json"), "utf8"), prior);
+  assert.equal(await fs.readFile(path.join(f.project, ".buttons.json"), "utf8"), prior);
 });
 await test("updates retain valid explicit selections and saved answers without reopening the picker", async (t) => {
   const f = await fixture(t);

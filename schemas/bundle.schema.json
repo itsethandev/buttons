@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "its-checks bundle",
+  "title": "Buttons bundle",
   "type": "object",
   "properties": {
     "name": {

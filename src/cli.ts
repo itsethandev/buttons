@@ -14,9 +14,7 @@ if (command === undefined || command === "add" || command === "update" || comman
   const valid =
     command === undefined || command === "update" ? args.length <= 2 : args.length === 2;
   if (!valid || args.some((arg) => arg.startsWith("-"))) {
-    console.error(
-      "Usage: its-checks [add <owner/repo> | update [owner/repo] | remove <owner/repo>]",
-    );
+    console.error("Usage: buttons [add <owner/repo> | update [owner/repo] | remove <owner/repo>]");
     process.exitCode = 1;
   } else if (!interactive) {
     console.error(
@@ -24,7 +22,7 @@ if (command === undefined || command === "add" || command === "update" || comman
     );
     process.exitCode = 1;
   } else {
-    clack.intro("its-checks");
+    clack.intro("Buttons");
     const ui = createClackPresentation();
     await Effect.runPromise(
       setup({
