@@ -10,11 +10,15 @@ import {
   decode,
   directory,
   fail,
+  failFast,
+  identifier,
   io,
   json,
   readText,
   unique,
   validate,
+  type Check,
+  type Context,
 } from "./bundle-io.ts";
 import { nativeFiles } from "./bundle-native.ts";
 import {
@@ -26,7 +30,68 @@ import {
 } from "./bundle-types.ts";
 import { checkDeclaration } from "./bundle-validation.ts";
 
-export const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+function readBundle(ctx: Context, id: string, check: Check) {
+  return Effect.gen(function* () {
+    const dir = path.join(ctx.source, id);
+    const entry = { ...ctx, source: dir };
+    const stat = yield* io(entry, () => fs.lstat(dir));
+    if (stat.isFile() && id === "README.md") {
+      return undefined;
+    }
+    yield* validate(
+      entry,
+      "$",
+      identifier.test(id) && stat.isDirectory(),
+      "Expected a lowercase hyphenated bundle directory (or README.md)",
+    );
+    const source = path.join(dir, "bundle.json");
+    const context = { bundle: `${ctx.bundle}:${id}`, source };
+    const children = yield* directory({ ...context, source: dir });
+    yield* check(
+      validate(
+        { ...context, source: dir },
+        "$",
+        children.every((child) => child === "bundle.json" || child === "files"),
+        "Bundle directories contain only bundle.json and files/; remove other entries (including installers)",
+      ),
+    );
+    const declaration = yield* decode(
+      context,
+      BundleDeclaration,
+      yield* json(context, yield* readText(context), false),
+    );
+    const checked = yield* checkDeclaration(context, declaration, check);
+    const info: BundleInfo = {
+      id,
+      key: context.bundle,
+      repository: ctx.bundle,
+      directory: dir,
+      source,
+      declaration,
+    };
+    return { info, ...checked };
+  });
+}
+
+type ScannedBundle = Exclude<Effect.Success<ReturnType<typeof readBundle>>, undefined>;
+
+function scanPolicy(ctx: Context, entries: readonly string[], check: Check) {
+  return Effect.gen(function* () {
+    yield* check(unique(ctx, "$", entries));
+    const bundles = new Map<string, ScannedBundle | null>();
+    for (const id of entries) {
+      const bundle = yield* check(readBundle(ctx, id, check));
+      if (bundle !== undefined) {
+        bundles.set(id, bundle);
+      } else if (identifier.test(id)) {
+        // A rejected declaration is already diagnosed, not a missing dependency.
+        bundles.set(id, null);
+      }
+    }
+    return bundles;
+  });
+}
+
 /** Discover only declarations. Source identity is provided by the fetcher, never by policy content. */
 export function discoverPolicy(
   policyRoot: string,
@@ -35,46 +100,81 @@ export function discoverPolicy(
   return Effect.gen(function* () {
     const root = path.resolve(policyRoot);
     const ctx = { bundle: repository, source: root };
-    const bundles: BundleInfo[] = [];
-    const entries = yield* directory(ctx);
-    yield* unique(ctx, "$", entries);
-    for (const id of entries) {
-      const dir = path.join(root, id);
-      const stat = yield* io(ctx, () => fs.lstat(dir));
-      if (stat.isFile() && id === "README.md") {
-        continue;
-      }
-      yield* validate(
-        ctx,
-        id,
-        identifier.test(id) && stat.isDirectory(),
-        "Expected a lowercase hyphenated bundle directory (or README.md)",
-      );
-      const source = path.join(dir, "bundle.json");
-      const context = { bundle: `${repository}:${id}`, source };
-      const children = yield* directory({ ...context, source: dir });
-      yield* validate(
-        context,
-        "$",
-        children.every((entry) => entry === "bundle.json" || entry === "files"),
-        "Bundle directories contain only bundle.json and files/; executable installers are unsupported",
-      );
-      const declaration = yield* decode(
-        context,
-        BundleDeclaration,
-        yield* json(context, yield* readText(context), false),
-      );
-      yield* checkDeclaration(context, declaration);
-      bundles.push({
-        id,
-        key: `${repository}:${id}`,
-        repository,
-        directory: dir,
-        source,
-        declaration,
+    const bundles = yield* scanPolicy(ctx, yield* directory(ctx), failFast);
+    return {
+      root,
+      bundles: Array.from(bundles.values()).flatMap((bundle) =>
+        bundle === null ? [] : [bundle.info],
+      ),
+    };
+  });
+}
+
+function resolveBundles(
+  ctx: Context,
+  bundles: ReadonlyMap<string, ScannedBundle | null>,
+  check: Check,
+  selections?: readonly string[],
+) {
+  return Effect.gen(function* () {
+    const selected: ScannedBundle[] = [];
+    const complete = new Set<string>();
+    const visiting = new Set<string>();
+    const visit = (id: string, requiredBy?: BundleInfo): Effect.Effect<void, BundleError> =>
+      Effect.gen(function* () {
+        const context =
+          requiredBy === undefined ? ctx : { bundle: requiredBy.key, source: requiredBy.source };
+        if (visiting.has(id)) {
+          const cycle = Array.from(visiting);
+          yield* check(
+            Effect.fail(
+              fail(
+                context,
+                "requires",
+                `Dependency cycle: ${[...cycle.slice(cycle.indexOf(id)), id].join(" -> ")}; remove a requirement to break the cycle`,
+              ),
+            ),
+          );
+          return;
+        }
+        if (complete.has(id)) {
+          return;
+        }
+        const bundle = bundles.get(id);
+        if (bundle === undefined) {
+          yield* check(
+            Effect.fail(
+              fail(
+                context,
+                "requires",
+                `Missing bundle ${id}, required by ${requiredBy?.id ?? "explicit selection"}; add the bundle or correct the ID`,
+              ),
+            ),
+          );
+          return;
+        }
+        if (bundle === null) {
+          return;
+        }
+        visiting.add(id);
+        for (const dependency of bundle.requires.toSorted(compare)) {
+          yield* visit(dependency, bundle.info);
+        }
+        visiting.delete(id);
+        complete.add(id);
+        selected.push(bundle);
       });
+    for (const id of (selections ?? Array.from(bundles.keys())).toSorted(compare)) {
+      if (selections !== undefined && bundles.get(id)?.info.declaration.hidden === true) {
+        return yield* fail(
+          ctx,
+          "bundles",
+          `Bundle ${id} is dependency-only; revise the explicit selection`,
+        );
+      }
+      yield* visit(id);
     }
-    return { root, bundles };
+    return selected;
   });
 }
 
@@ -85,57 +185,57 @@ export function loadPolicy(
   revision: SourceRevision,
 ): Effect.Effect<LoadedPolicy, BundleError> {
   return Effect.gen(function* () {
-    const catalog = yield* discoverPolicy(policyRoot, revision.repository);
-    const ctx = { bundle: revision.repository, source: catalog.root };
+    const root = path.resolve(policyRoot);
+    const ctx = { bundle: revision.repository, source: root };
+    const catalog = yield* scanPolicy(ctx, yield* directory(ctx), failFast);
     yield* unique(ctx, "bundles", selections);
-    const selected: BundleInfo[] = [];
-    const complete = new Set<string>();
-    const visiting: string[] = [];
-    const visit = (id: string): Effect.Effect<void, BundleError> =>
-      Effect.gen(function* () {
-        if (visiting.includes(id)) {
-          return yield* fail(
-            ctx,
-            "requires",
-            `Dependency cycle: ${[...visiting, id].join(" -> ")}`,
-          );
-        }
-        if (complete.has(id)) {
-          return undefined;
-        }
-        const info = catalog.bundles.find((bundle) => bundle.id === id);
-        if (info === undefined) {
-          return yield* fail(
-            ctx,
-            "requires",
-            `Missing bundle ${id}, required by ${visiting.at(-1) ?? "explicit selection"}`,
-          );
-        }
-        visiting.push(id);
-        for (const dependency of (info.declaration.requires ?? []).toSorted(compare)) {
-          yield* visit(dependency);
-        }
-        visiting.pop();
-        complete.add(id);
-        selected.push(info);
-        return undefined;
-      });
-    for (const id of selections.toSorted(compare)) {
-      const info = catalog.bundles.find((bundle) => bundle.id === id);
-      if (info?.declaration.hidden === true) {
-        return yield* fail(
-          ctx,
-          "bundles",
-          `Bundle ${id} is dependency-only; revise the explicit selection`,
-        );
-      }
-      yield* visit(id);
-    }
-    const bundles = yield* Effect.forEach(selected, nativeFiles);
+    const selected = yield* resolveBundles(ctx, catalog, failFast, selections);
+    const bundles = yield* Effect.forEach(selected, ({ info, validFiles, validInputs }) =>
+      nativeFiles(info, validFiles, validInputs, failFast),
+    );
     return {
-      root: catalog.root,
-      sources: [{ ...revision, root: catalog.root, bundles: selections.toSorted(compare) }],
+      root,
+      sources: [{ ...revision, root, bundles: selections.toSorted(compare) }],
       bundles,
     };
+  });
+}
+
+/** Check the local policy directory without selecting bundles or composing a project plan. */
+export function validatePolicy(policyRoot: string): Effect.Effect<readonly BundleError[]> {
+  return Effect.gen(function* () {
+    const ctx = { bundle: "local policy", source: path.resolve(policyRoot) };
+    const diagnostics = new Map<string, BundleError>();
+    const record = (error: BundleError) => diagnostics.set(error.message, error);
+    const check: Check = (effect) =>
+      Effect.catch(effect, (error) =>
+        Effect.sync(() => {
+          record(error);
+          return undefined;
+        }),
+      );
+    yield* Effect.gen(function* () {
+      const entries = yield* directory(ctx);
+      const catalog = yield* scanPolicy(ctx, entries, check);
+      if (catalog.size === 0 && diagnostics.size === 0) {
+        return yield* fail(
+          ctx,
+          "$",
+          "No bundles found; add a bundle directory with a bundle.json under policy/",
+        );
+      }
+      const bundles = yield* resolveBundles(ctx, catalog, check);
+      for (const { info, validFiles, validInputs } of bundles) {
+        yield* nativeFiles(info, validFiles, validInputs, check);
+      }
+      return undefined;
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          record(error);
+        }),
+      ),
+    );
+    return Array.from(diagnostics.values());
   });
 }

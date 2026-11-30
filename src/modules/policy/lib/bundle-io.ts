@@ -11,6 +11,13 @@ import { BundleError } from "./bundle-errors.ts";
 import type { JsonValue } from "./bundle-types.ts";
 
 export type Context = { readonly bundle: string; readonly source: string };
+/** Run one check, propagating its error or recording it and returning no result. */
+export type Check = <A>(
+  effect: Effect.Effect<A, BundleError>,
+) => Effect.Effect<A | undefined, BundleError>;
+export const failFast: Check = (effect) => effect;
+
+export const identifier = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const compare = (a: string, b: string): number => {
   if (a === b) {
     return 0;
@@ -19,10 +26,22 @@ export const compare = (a: string, b: string): number => {
 };
 export const fail = (ctx: Context, field: string, detail: string): BundleError =>
   new BundleError({ ...ctx, field, detail });
-export const io = <A>(ctx: Context, operation: () => Promise<A>): Effect.Effect<A, BundleError> =>
+export const io = <A>(
+  ctx: Context,
+  operation: () => Promise<A>,
+  missingHint?: string,
+): Effect.Effect<A, BundleError> =>
   Effect.tryPromise({
     try: operation,
-    catch: (cause) => fail(ctx, "$", cause instanceof Error ? cause.message : String(cause)),
+    catch: (cause) => {
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      const missing = cause instanceof Error && "code" in cause && cause.code === "ENOENT";
+      return fail(
+        ctx,
+        "$",
+        missing && missingHint !== undefined ? `${detail}; ${missingHint}` : detail,
+      );
+    },
   });
 export const validate = (
   ctx: Context,
@@ -47,7 +66,11 @@ export const checkPath = (
 /** Strict local UTF-8 read; never follows the final symbolic link. */
 export function readText(ctx: Context): Effect.Effect<string, BundleError> {
   return Effect.gen(function* () {
-    const stat = yield* io(ctx, () => fs.lstat(ctx.source));
+    const stat = yield* io(
+      ctx,
+      () => fs.lstat(ctx.source),
+      "Add the expected file or correct its declaration",
+    );
     yield* validate(
       ctx,
       "$",
@@ -140,24 +163,13 @@ export function decode<S extends Schema.Constraint & { readonly DecodingServices
     value,
   ).pipe(Effect.mapError((cause) => fail(ctx, "$", cause.message)));
 }
-export function directory(ctx: Context, optional = false): Effect.Effect<string[], BundleError> {
+export function directory(ctx: Context): Effect.Effect<string[], BundleError> {
   return Effect.gen(function* () {
-    const stat = yield* Effect.tryPromise({
-      try: async () => {
-        try {
-          return await fs.lstat(ctx.source);
-        } catch (cause) {
-          if (optional && cause instanceof Error && "code" in cause && cause.code === "ENOENT") {
-            return undefined;
-          }
-          throw cause;
-        }
-      },
-      catch: (cause) => fail(ctx, "$", cause instanceof Error ? cause.message : String(cause)),
-    });
-    if (stat === undefined) {
-      return [];
-    }
+    const stat = yield* io(
+      ctx,
+      () => fs.lstat(ctx.source),
+      "Add the expected directory or correct the path",
+    );
     yield* validate(
       ctx,
       "$",

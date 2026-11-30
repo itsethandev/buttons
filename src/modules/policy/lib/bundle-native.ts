@@ -4,7 +4,7 @@ import { Effect } from "effect";
 
 import { canonical, isArray, isObject } from "../documents.ts";
 import type { BundleError } from "./bundle-errors.ts";
-import { directory, json, readText, validate, type Context } from "./bundle-io.ts";
+import { directory, json, readText, validate, type Check, type Context } from "./bundle-io.ts";
 import type {
   BundleInfo,
   FileDeclaration,
@@ -13,7 +13,12 @@ import type {
   NativeFile,
 } from "./bundle-types.ts";
 
-function checkComposition(ctx: Context, declaration: FileDeclaration, value: JsonValue) {
+function checkComposition(
+  ctx: Context,
+  declaration: FileDeclaration,
+  value: JsonValue,
+  check: Check,
+) {
   return Effect.gen(function* () {
     const fields: Record<string, NativeFile["fields"][string]> = {};
     if (declaration.operation !== "compose") {
@@ -42,37 +47,48 @@ function checkComposition(ctx: Context, declaration: FileDeclaration, value: Jso
     visit(value, "", declaration.defaultMode ?? "replace");
     for (const [pointer, options] of Object.entries(declaration.fields ?? {})) {
       const field = values.get(pointer);
-      yield* validate(
-        ctx,
-        pointer,
-        field !== undefined,
-        "Declared field must exist and use object keys or array indexes",
+      const exists = yield* check(
+        validate(
+          ctx,
+          pointer,
+          field !== undefined,
+          "Declared field must exist and use object keys or array indexes",
+        ).pipe(Effect.as(true)),
       );
+      if (exists === undefined) {
+        continue;
+      }
       if (options.merge !== undefined) {
-        yield* validate(
-          ctx,
-          pointer,
-          !Object.keys(declaration.fields ?? {}).some((key) => key.startsWith(`${pointer}/`)),
-          "Cannot declare indexed fields within an append-unique array",
+        yield* check(
+          validate(
+            ctx,
+            pointer,
+            !Object.keys(declaration.fields ?? {}).some((key) => key.startsWith(`${pointer}/`)),
+            "Cannot declare indexed fields within an append-unique array",
+          ),
         );
-        yield* validate(
-          ctx,
-          pointer,
-          Array.isArray(field),
-          "Declared array operation requires an array",
+        yield* check(
+          validate(
+            ctx,
+            pointer,
+            Array.isArray(field),
+            "Declared array operation requires an array",
+          ),
         );
-        yield* validate(
-          ctx,
-          pointer,
-          fields[pointer]?.mode === "replace",
-          "append-unique requires replace mode",
+        yield* check(
+          validate(
+            ctx,
+            pointer,
+            fields[pointer]?.mode === "replace",
+            "append-unique requires replace mode",
+          ),
         );
       }
     }
     return fields;
   });
 }
-function readFile(info: BundleInfo, declaration: FileDeclaration) {
+function readFile(info: BundleInfo, declaration: FileDeclaration, check: Check) {
   return Effect.gen(function* () {
     const source = path.join(info.directory, declaration.source);
     const ctx = { bundle: info.key, source };
@@ -92,7 +108,7 @@ function readFile(info: BundleInfo, declaration: FileDeclaration) {
       return { ...common, fields: {}, format: "text" as const };
     }
     const value = yield* json(ctx, content, declaration.format === "jsonc");
-    const fields = yield* checkComposition(ctx, declaration, value);
+    const fields = yield* checkComposition(ctx, declaration, value, check);
     return { ...common, fields, format: declaration.format, value };
   });
 }
@@ -131,15 +147,38 @@ function checkDestination(info: BundleInfo, files: readonly NativeFile[], input:
   });
 }
 /** Load explicitly declared UTF-8 contributions and validate their input destinations. */
-export function nativeFiles(info: BundleInfo): Effect.Effect<LoadedBundle, BundleError> {
+export function nativeFiles(
+  info: BundleInfo,
+  declarations: readonly FileDeclaration[],
+  inputs: readonly Input[],
+  check: Check,
+): Effect.Effect<LoadedBundle, BundleError> {
   return Effect.gen(function* () {
-    const files: NativeFile[] = yield* Effect.forEach(info.declaration.files ?? [], (declaration) =>
-      readFile(info, declaration),
-    );
-    const inputs = info.declaration.inputs ?? [];
-    for (const [index, input] of inputs.entries()) {
-      yield* checkDestination(info, files, input);
-      for (const other of inputs.slice(0, index)) {
+    const files: NativeFile[] = [];
+    for (const declaration of declarations) {
+      const file = yield* check(readFile(info, declaration, check));
+      if (file !== undefined) {
+        files.push(file);
+      }
+    }
+    const destinations: Input[] = [];
+    for (const input of inputs) {
+      const target = input.destination.file;
+      const declared = (info.declaration.files ?? []).filter(
+        (file) => file.target.toLowerCase() === target.toLowerCase(),
+      );
+      // A rejected or ambiguous contribution cannot be used to check its input destination.
+      if (
+        declared.length > 1 ||
+        (declared[0]?.target === target && !files.some((file) => file.path === target))
+      ) {
+        continue;
+      }
+      const valid = yield* check(checkDestination(info, files, input).pipe(Effect.as(true)));
+      if (valid === undefined) {
+        continue;
+      }
+      for (const other of destinations) {
         const a = input.destination;
         const b = other.destination;
         const overlaps =
@@ -147,13 +186,16 @@ export function nativeFiles(info: BundleInfo): Effect.Effect<LoadedBundle, Bundl
           a.field
             .slice(0, Math.min(a.field.length, b.field.length))
             .every((key, i) => key === b.field[i]);
-        yield* validate(
-          { bundle: info.key, source: info.source },
-          `inputs.${input.id}.destination`,
-          !overlaps,
-          `Overlapping input destinations: ${other.id} and ${input.id}`,
+        yield* check(
+          validate(
+            { bundle: info.key, source: info.source },
+            `inputs.${input.id}.destination`,
+            !overlaps,
+            `Overlapping input destinations: ${other.id} and ${input.id}`,
+          ),
         );
       }
+      destinations.push(input);
     }
     return { ...info, files };
   });
