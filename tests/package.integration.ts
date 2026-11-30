@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 
 import { defined, json, strings } from "./shared/assertions.ts";
+import { cliScenarios, runCliScenario } from "./shared/cli-scenarios.ts";
 
 const exec = promisify(execFile);
 const repo = path.resolve(import.meta.dirname, "..");
@@ -94,7 +95,7 @@ test(
     // Only the consumer's prerequisites are available, including during installation.
     const bin = path.join(root, "bin");
     await fs.mkdir(bin);
-    for (const command of ["node", "npm", "git", "python3", "sh"]) {
+    for (const command of ["node", "npm", "git", "sh"]) {
       const { stdout } = await exec("sh", ["-c", `command -v ${command}`]);
       await fs.symlink(stdout.trim(), path.join(bin, command));
     }
@@ -113,12 +114,14 @@ test(
       installed.startsWith(consumer + path.sep),
       "installed CLI must not resolve into the checkout",
     );
-    const result = await exec("python3", [path.join(repo, "tests/cli.pty.py")], {
-      cwd: consumer,
-      env: { ...env, BUTTONS_PACKAGE_ROOT: consumer },
-      timeout: 60_000,
-    });
-    console.info(`${result.stdout.trim()}\n${result.stderr.trim()}`);
+    for (const scenario of cliScenarios) {
+      await runCliScenario(
+        scenario,
+        { onTestFinished },
+        [path.join(consumer, "node_modules/.bin/buttons")],
+        env,
+      );
+    }
 
     // Exercise npx's Git consumption path using a local fork, without publishing.
     for (const args of [
