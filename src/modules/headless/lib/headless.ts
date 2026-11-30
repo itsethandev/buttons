@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { parseArgs } from "node:util";
 
 import { Effect, Schema } from "effect";
 
@@ -9,6 +8,7 @@ import {
   applyPlan,
   OperationError,
   type ApplicationError,
+  type ApplicationReport,
   createDependencyAdapter,
   snapshotManagerEvidence,
   resolveTargetManager,
@@ -21,7 +21,9 @@ import {
   qualifiedAnswers,
   type SourceStore,
   loadPreviousIntent,
+  type BundleDeclaration,
   type BundleError,
+  type SourceRevision,
 } from "../../policy/index.ts";
 import { loadSources, prepareSetupPlan } from "../../setup/index.ts";
 
@@ -128,88 +130,22 @@ function fingerprint(packageRoot: string) {
   });
 }
 
-/** Noninteractive command surface. stdout is one JSON result when --json is supplied. */
-export function headless(
-  args: readonly string[],
-  projectRoot: string,
-  packageRoot: string,
-  sources: SourceStore = createSourceStore(),
-): Effect.Effect<
-  {
-    readonly json: boolean;
-    readonly result: unknown;
-    readonly text?: string;
-    readonly notes?: readonly BundleNote[];
-  },
-  OperationError | BundleError | PlanError | ApplicationError
-> {
-  return Effect.gen(function* () {
-    const parsed = yield* Effect.try({
-      try: () =>
-        parseArgs({
-          args: [...args],
-          allowPositionals: true,
-          strict: true,
-          options: {
-            json: { type: "boolean" },
-            config: { type: "string" },
-            out: { type: "string" },
-          },
-        }),
-      catch: (cause) => fail(String(cause)),
-    });
-    const { values, positionals } = parsed;
-    const [command, planFile] = positionals;
-    switch (command) {
-      case "options":
-        if (
-          positionals.length === 2 &&
-          planFile !== undefined &&
-          values.config === undefined &&
-          values.out === undefined
-        ) {
-          return { json: values.json === true, result: yield* describeOptions(planFile, sources) };
-        }
-        break;
-      case "plan":
-        if (positionals.length === 1 && values.config !== undefined && values.out !== undefined) {
-          const result = yield* savePlan({
-            projectRoot,
-            packageRoot,
-            configFile: values.config,
-            out: values.out,
-            sources,
-          });
-          return { json: values.json === true, ...result };
-        }
-        break;
-      case "apply":
-        if (
-          positionals.length === 2 &&
-          planFile !== undefined &&
-          values.config === undefined &&
-          values.out === undefined
-        ) {
-          const report = yield* applySavedPlan(path.resolve(projectRoot, planFile), packageRoot);
-          return {
-            json: values.json === true,
-            result: report,
-            text: `Completed: ${report.completed.length} operations; dependencies ${report.dependencyWork}.`,
-            notes: report.notes,
-          };
-        }
-        break;
-      case undefined:
-      default:
-        break;
-    }
-    return yield* fail(
-      "Usage: buttons options <owner/repo> [--json] | plan --config <file> --out <new-file> [--json] | apply <plan-file> [--json]",
-    );
-  });
+interface SourceInspection extends SourceRevision {
+  readonly bundles: readonly {
+    readonly id: string;
+    readonly key: string;
+    readonly name: string;
+    readonly description: string;
+    readonly inputs: NonNullable<BundleDeclaration["inputs"]>;
+    readonly requires: readonly string[];
+    readonly hidden: boolean;
+  }[];
 }
 
-function describeOptions(repository: string, sources: SourceStore) {
+export function inspectSource(
+  repository: string,
+  sources: SourceStore = createSourceStore(),
+): Effect.Effect<SourceInspection, BundleError> {
   return Effect.gen(function* () {
     const source = yield* sources.resolve(repository);
     const catalog = yield* discoverPolicy(source.root, source.repository);
@@ -222,27 +158,29 @@ function describeOptions(repository: string, sources: SourceStore) {
       requires: bundle.declaration.requires ?? [],
       hidden: bundle.declaration.hidden ?? false,
     });
-    const result = {
+    return {
       repository: source.repository,
       commit: source.commit,
       bundles: catalog.bundles.map(describe),
     };
-    return result;
   });
 }
 
-function savePlan(options: {
+export function savePlan(options: {
   projectRoot: string;
   packageRoot: string;
   configFile: string;
   out: string;
-  sources: SourceStore;
-}) {
+  sources?: SourceStore;
+}): Effect.Effect<
+  { readonly saved: typeof SavedPlan.Type; readonly output: string },
+  OperationError | BundleError | PlanError
+> {
   return Effect.gen(function* () {
-    const { projectRoot, packageRoot } = options;
+    const { projectRoot, packageRoot, sources = createSourceStore() } = options;
     const config = yield* readJson(path.resolve(projectRoot, options.configFile), Config);
     const previous = yield* loadPreviousIntent(projectRoot);
-    const policy = yield* loadSources(config.sources, options.sources);
+    const policy = yield* loadSources(config.sources, sources);
     const resolution = yield* resolveTargetManager(projectRoot, config.packageManager);
     if (resolution.kind === "question") {
       return yield* fail(
@@ -255,7 +193,7 @@ function savePlan(options: {
       answers: qualifiedAnswers(config.sources),
       target: resolution.target,
       previous,
-      sources: options.sources,
+      sources,
     });
     const evidence = yield* snapshotManagerEvidence(projectRoot);
     const saved: typeof SavedPlan.Type = {
@@ -274,7 +212,7 @@ function savePlan(options: {
       },
     };
     const output = yield* writeSavedPlan(saved, path.resolve(projectRoot, options.out));
-    return { result: saved, text: describePlan(saved, output) };
+    return { saved, output };
   });
 }
 
@@ -307,32 +245,10 @@ function writeSavedPlan(saved: typeof SavedPlan.Type, requested: string) {
   });
 }
 
-function describePlan(saved: typeof SavedPlan.Type, output: string) {
-  const { plan } = saved;
-  return [
-    `Target: ${plan.snapshot.root}`,
-    `Package manager: ${saved.manager}`,
-    ...plan.sources.map((source) => `Policy: ${source.repository}@${source.commit}`),
-    ...plan.bundles.map(
-      (bundle) =>
-        `${bundle.explicit ? "Selected" : "Dependency"}: ${bundle.key}${bundle.requiredBy.length === 0 ? "" : `; required by ${bundle.requiredBy.join(", ")}`}`,
-    ),
-    ...plan.files
-      .filter((file) => file.kind !== "noop")
-      .map((file) => `${file.kind}: ${file.path}${file.conflict ? " [conflict]" : ""}`),
-    ...plan.packageEntries
-      .filter((entry) => entry.kind !== "noop")
-      .map(
-        (entry) =>
-          `${entry.kind}: ${entry.section}.${entry.name}: ${JSON.stringify(entry.before)} → ${JSON.stringify(entry.after)}`,
-      ),
-    `After applying: ${saved.manager} install (including lifecycle scripts)`,
-    `Plan saved: ${output}`,
-    "No project configuration changed; no installation performed.",
-  ].join("\n");
-}
-
-function applySavedPlan(planFile: string, packageRoot: string) {
+export function applySavedPlan(
+  planFile: string,
+  packageRoot: string,
+): Effect.Effect<ApplicationReport, OperationError | PlanError | ApplicationError> {
   return Effect.gen(function* () {
     const saved = yield* readJson(planFile, SavedPlan);
     if (!path.isAbsolute(saved.plan.snapshot.root)) {

@@ -134,11 +134,29 @@ export const cliScenarios: ReadonlyArray<{
   run: (fixture: Fixture) => Promise<void>;
 }> = [
   {
+    name: "command groups show help without prompting and malformed commands use native diagnostics",
+    async run(f) {
+      const before = await f.state();
+      const root = await f.cli();
+      assert.match(root.stdout, /\bsetup\b/);
+      assert.match(root.stdout, /\bsource\b/);
+      const source = await f.cli("source");
+      assert.match(source.stdout, /\binspect\b/);
+      const plan = await f.cli("plan", "--help");
+      assert.match(plan.stdout, /--config/);
+      assert.match(plan.stdout, /--out/);
+      assert.doesNotMatch(plan.stdout, /--wizard/);
+      await assert.rejects(f.cli("plan", "--json"), { code: 1, stderr: /--config/ });
+      await assert.rejects(f.cli("setup"), { code: 1, stderr: /require a terminal/ });
+      assert.deepEqual(await f.state(), before);
+    },
+  },
+  {
     name: "interactive selection validates answers, reruns pinned intent, and can decline removal",
     async run(f) {
-      const first = await f.terminal("add", repository);
+      const first = await f.terminal("source", "add", repository);
       await first.expect(`Choose ${repository}`);
-      first.send(" \x1b[B \x1b[B \r");
+      first.send(" \r");
       await first.expect(`Included dependency ${repository}:shared`);
       await first.expect("Number of fixtures?");
       first.send("\x7fbad\r");
@@ -148,14 +166,14 @@ export const cliScenarios: ReadonlyArray<{
       first.send("\r");
       await first.expect("Read-only change plan");
       await first.expect("Apply this plan");
-      first.send("y\r");
+      first.send("y");
       completedWithNote(await first.finish(0));
       const intent = await f.intent();
       assert.equal(intent.commit, f.initial);
       assert.deepEqual(intent.bundles, ["base", "ci", "example"]);
       assert.deepEqual(intent.answers, { base: { count: 2, enabled: false } });
 
-      const rerun = await f.terminal();
+      const rerun = await f.terminal("setup");
       await rerun.expect(`Choose ${repository}`);
       rerun.send("\r");
       await rerun.expect("Number of fixtures?");
@@ -164,13 +182,13 @@ export const cliScenarios: ReadonlyArray<{
       await rerun.expect("Enable fixture?");
       rerun.send("\r");
       await rerun.expect("Apply this plan");
-      rerun.send("y\r");
+      rerun.send("y");
       const repeated = await rerun.finish(0);
       assert.match(repeated, /Completed: 0 file changes/);
       completedWithNote(repeated);
 
       const before = await f.state();
-      const remove = await f.terminal("remove", repository);
+      const remove = await f.terminal("source", "remove", repository);
       await remove.expect(`removal: ${workflow}`);
       await remove.expect("Apply this plan");
       remove.send("\r");
@@ -184,8 +202,8 @@ export const cliScenarios: ReadonlyArray<{
     name: "no implicit source and Ctrl-C before application leave the project unchanged",
     async run(f) {
       const before = await f.state();
-      assert.match(await (await f.terminal()).finish(0), /No policy sources configured/);
-      const add = await f.terminal("add", repository);
+      assert.match(await (await f.terminal("setup")).finish(0), /No policy sources configured/);
+      const add = await f.terminal("source", "add", repository);
       await add.expect(`Choose ${repository}`);
       add.send("\x03");
       assert.match(await add.finish(130), /Cancelled before application/);
@@ -200,10 +218,10 @@ export const cliScenarios: ReadonlyArray<{
       await f.cli("plan", "--config", config, "--out", plan);
       assert.doesNotMatch((await f.cli("apply", plan)).stdout, /MIGRATION NOTE/);
       const updated = await f.retireWorkflow();
-      const update = await f.terminal("update", repository);
+      const update = await f.terminal("source", "update");
       await update.expect(`removal: ${workflow}`);
       await update.expect("Apply this plan");
-      update.send("y\r");
+      update.send("y");
       await update.finish(0);
       assert.equal((await f.state())[workflow], undefined);
       assert.equal((await f.intent()).commit, updated);
@@ -212,8 +230,19 @@ export const cliScenarios: ReadonlyArray<{
   {
     name: "headless discovery pins Git, planning is read-only, and apply rejects a stale plan",
     async run(f) {
-      const options = await f.cli("options", repository, "--json");
-      assert.equal(json(options.stdout).commit, f.initial);
+      const inspected = await f.cli("source", "inspect", repository, "--json");
+      assert.equal(json(inspected.stdout).commit, f.initial);
+      assert.equal(inspected.stderr, "");
+      const summary = await f.cli("source", "inspect", repository);
+      assert.match(summary.stdout, new RegExp(f.initial));
+      assert.match(summary.stdout, /Fixture tooling/);
+      assert.match(summary.stdout, /dependency only/);
+      assert.match(summary.stdout, /Number of fixtures\?/);
+      await assert.rejects(f.cli("source", "inspect", "invalid", "--json"), {
+        code: 1,
+        stdout: "",
+        stderr: /^\{"error":\{"code":/,
+      });
       const config = await f.setupConfig(["base", "ci", "example"], {
         base: { count: 3, enabled: true },
       });
@@ -226,8 +255,8 @@ export const cliScenarios: ReadonlyArray<{
       assert.deepEqual(await f.read("config.json"), { count: 3, enabled: true });
       await assert.rejects(f.cli("apply", plan, "--json"), {
         code: 1,
-        stderr: /^(?![\s\S]*MIGRATION NOTE)[\s\S]*changed/i,
-        stdout: /^(?![\s\S]*MIGRATION NOTE)/,
+        stderr: /^\{"error":\{"code":[\s\S]*changed/i,
+        stdout: "",
       });
       const next = f.planPath("rerun.plan.json");
       await f.cli("plan", "--config", config, "--out", next);

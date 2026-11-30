@@ -1,11 +1,13 @@
 import { ApplicationError } from "../../application/index.ts";
 import { Cancelled } from "../../setup/index.ts";
-import { createClackPresentation } from "../index.ts";
+import { describeFailure, makeTerminalPresentation } from "../index.ts";
 
-const ui = createClackPresentation();
+const ui = await Effect.runPromise(
+  makeTerminalPresentation.pipe(Effect.provide(NodeServices.layer)),
+);
 switch (process.argv[2]) {
   case "preview":
-    ui.presentation.plan({
+    ui.plan({
       snapshot: { root: "/fixture", files: {} },
       files: [
         {
@@ -31,7 +33,7 @@ switch (process.argv[2]) {
       complete: true,
       deferred: [],
     });
-    ui.presentation.complete({
+    ui.complete({
       status: "completed",
       completed: [{ kind: "write-file", path: "config.json" }],
       incomplete: [],
@@ -51,25 +53,29 @@ switch (process.argv[2]) {
     });
     break;
   case "failure":
-    ui.failure(
-      new ApplicationError({
-        phase: "dependencies",
-        detail: "Install failed",
-        report: {
-          status: "failed",
-          completed: [{ kind: "write-file", path: "config.json" }],
-          incomplete: [{ kind: "install-dependencies", path: "package.json" }],
-          dependencyWork: "started",
-          notes: [],
-          retry: "Fix installation and retry.",
-        },
-      }),
+    console.error(
+      describeFailure(
+        new ApplicationError({
+          phase: "dependencies",
+          detail: "Install failed",
+          report: {
+            status: "failed",
+            completed: [{ kind: "write-file", path: "config.json" }],
+            incomplete: [{ kind: "install-dependencies", path: "package.json" }],
+            dependencyWork: "started",
+            notes: [],
+            retry: "Fix installation and retry.",
+          },
+        }),
+      ),
     );
     break;
   case "cancel":
-    ui.failure(new Cancelled());
+    console.error(describeFailure(new Cancelled()));
     break;
   case undefined:
   default:
     throw new Error("Unknown presentation scenario");
 }
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Effect } from "effect";

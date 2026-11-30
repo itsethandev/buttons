@@ -37,7 +37,7 @@ test(
       /^#!\/usr\/bin\/env node\n/,
     );
     assert.equal(engines.bun, undefined);
-    assert.equal(engines.node, ">=22");
+    assert.equal(engines.node, ">=22.19.0");
     for (const hook of ["build", "prepare", "prepack", "preinstall", "install", "postinstall"]) {
       assert.equal(scripts[hook], undefined, `Git installation must not trigger ${hook}`);
     }
@@ -143,24 +143,22 @@ test(
     const { stdout: commit } = await exec("git", ["rev-parse", "HEAD"], { cwd: packed, env });
     const gitConsumer = path.join(root, "git-consumer");
     await fs.mkdir(gitConsumer);
-    await assert.rejects(
-      exec(
-        "npm",
-        [
-          "exec",
-          "--yes",
-          "--ignore-scripts",
-          `--package=git+file://${packed}#${commit.trim()}`,
-          "--",
-          "buttons",
-        ],
-        {
-          cwd: gitConsumer,
-          env: { ...env, npm_config_cache: path.join(root, "npm-cache") },
-          timeout: 60_000,
-        },
-      ),
-      { code: 1, stderr: /Interactive commands require a terminal/ },
+    const help = await exec(
+      "npm",
+      [
+        "exec",
+        "--yes",
+        "--ignore-scripts",
+        `--package=git+file://${packed}#${commit.trim()}`,
+        "--",
+        "buttons",
+      ],
+      {
+        cwd: gitConsumer,
+        env: { ...env, npm_config_cache: path.join(root, "npm-cache") },
+        timeout: 60_000,
+      },
     );
+    assert.match(help.stdout, /\bsetup\b/);
   },
 );

@@ -1,28 +1,16 @@
-import * as clack from "@clack/prompts";
-import { Effect, Schema } from "effect";
+import { stripVTControlCharacters } from "node:util";
 
-import { ApplicationError, OperationError } from "../../application/index.ts";
+import { Console, Effect, Schema } from "effect";
+import { Prompt } from "effect/cli";
+
+import { ApplicationError } from "../../application/index.ts";
+import type { ChangePlan } from "../../planning/index.ts";
 import { safePath } from "../../policy/documents.ts";
-import type { DeclaredInput, Answer } from "../../policy/index.ts";
-import { Cancelled, type Question, type SetupPresentation } from "../../setup/index.ts";
+import type { DeclaredInput } from "../../policy/index.ts";
+import { Cancelled, type SetupPresentation } from "../../setup/index.ts";
 import { showBundleNotes } from "./notes.ts";
 
-const ask = <A>(prompt: () => Promise<A | typeof clack.CANCEL_SYMBOL>): Question<A> =>
-  Effect.gen(function* () {
-    const answer = yield* Effect.tryPromise({
-      try: prompt,
-      catch: (cause) => new OperationError({ detail: String(cause) }),
-    });
-    if (clack.isCancel(answer)) {
-      return yield* new Cancelled();
-    }
-    return answer;
-  });
-function parseInput(declaration: DeclaredInput, value: string): Answer {
-  return declaration.input.type === "number" ? Number(value) : value;
-}
-function validate(declaration: DeclaredInput, value: string | undefined) {
-  const text = value ?? "";
+function validate(declaration: DeclaredInput, text: string) {
   if (
     declaration.input.type === "number" &&
     (text.trim().length === 0 || !Number.isFinite(Number(text)))
@@ -34,113 +22,87 @@ function validate(declaration: DeclaredInput, value: string | undefined) {
   }
   return undefined;
 }
-const choices: SetupPresentation["choices"] = (source, options, previous) => {
-  // Clack needs a focusable option. Empty catalogs still have an explicit checkbox dialogue.
-  const empty = "";
-  return ask(() =>
-    clack.multiselect({
-      message: `Choose ${source} (Space toggles, Enter confirms)`,
-      required: false,
-      options:
-        options.length > 0
-          ? options.map((bundle) => ({
-              value: bundle.id,
-              label: bundle.declaration.name,
-              hint: bundle.declaration.description,
-            }))
-          : [{ value: empty, label: "None available" }],
-      initialValues: [...previous],
-    }),
-  ).pipe(Effect.map((ids) => ids.filter((id) => id !== empty)));
-};
-const input: SetupPresentation["input"] = (declaration) => {
-  const message = `${declaration.input.prompt} (${declaration.bundle}/${declaration.input.id})`;
-  if (declaration.input.type === "boolean") {
-    return ask(() =>
-      clack.confirm({
-        message,
-        ...(typeof declaration.initialValue !== "boolean"
-          ? {}
-          : { initialValue: declaration.initialValue }),
-      }),
+export const makeTerminalPresentation = Effect.gen(function* () {
+  const environment = yield* Effect.context<Prompt.Environment>();
+  const ask = <A>(prompt: Prompt.Prompt<A>) =>
+    prompt.pipe(
+      Effect.provideContext(environment),
+      Effect.mapError(() => new Cancelled()),
     );
-  }
-  return ask(() =>
-    clack.text({
-      message,
-      ...(declaration.initialValue === undefined
-        ? {}
-        : { initialValue: String(declaration.initialValue) }),
-      validate: (value) => validate(declaration, value),
-    }),
-  ).pipe(Effect.map((value) => parseInput(declaration, value)));
-};
-export function createClackPresentation(): {
-  readonly presentation: SetupPresentation;
-  readonly failure: (error: unknown) => void;
-} {
-  const spinner = clack.spinner();
-  let spinning = false;
-  const stop = (message: string, failed = false) => {
-    if (spinning) {
-      if (failed) {
-        spinner.error(message);
-      } else {
-        spinner.stop(message);
-      }
-      spinning = false;
-    }
-  };
-  const presentation: SetupPresentation = {
-    choices,
-    input,
-    manager: (question) => {
-      clack.note([question.reason, ...question.evidence].join("\n"), "Target package manager");
-      return ask(() =>
-        clack.select({
-          message: "Which package manager should modify this package?",
-          options: question.choices.map((value) => ({ value, label: value })),
-        }),
+
+  return {
+    choices: (source, options, previous) =>
+      options.length === 0
+        ? Console.log(`No selectable bundles in ${source}.`).pipe(Effect.as([]))
+        : ask(
+            Prompt.MultiSelect({
+              message: `Choose ${source} (Space toggles, Enter confirms)`,
+              choices: options.map((bundle) => ({
+                value: bundle.id,
+                title: stripVTControlCharacters(bundle.declaration.name),
+                ...(bundle.declaration.description === undefined
+                  ? {}
+                  : { description: stripVTControlCharacters(bundle.declaration.description) }),
+                selected: previous.includes(bundle.id),
+              })),
+            }),
+          ),
+    input: (declaration) => {
+      const message = stripVTControlCharacters(
+        `${declaration.input.prompt} (${declaration.bundle}/${declaration.input.id})`,
       );
-    },
-    confirm: (message) =>
-      ask(() =>
-        clack.confirm({
+      if (declaration.input.type === "boolean") {
+        return ask(Prompt.Confirm({ message, initial: declaration.initialValue === true }));
+      }
+      return ask(
+        Prompt.String({
           message,
-          initialValue: false,
+          ...(declaration.initialValue === undefined
+            ? {}
+            : { default: String(declaration.initialValue) }),
+          validate: (value) => {
+            const problem = validate(declaration, value);
+            return problem === undefined ? Effect.succeed(value) : Effect.fail(problem);
+          },
         }),
-      ),
-    note: (message) => clack.log.warn(message),
-    plan: showPlan,
-    progress: (message) => {
-      spinner.start(message);
-      spinning = true;
+      ).pipe(Effect.map((value) => (declaration.input.type === "number" ? Number(value) : value)));
     },
+    manager: (question) =>
+      Console.log(
+        ["Target package manager", question.reason, ...question.evidence].join("\n"),
+      ).pipe(
+        Effect.andThen(
+          ask(
+            Prompt.Select({
+              message: "Which package manager should modify this package?",
+              choices: question.choices.map((value) => ({ value, title: value })),
+            }),
+          ),
+        ),
+      ),
+    confirm: (message) => ask(Prompt.Confirm({ message })),
+    note: (message) => console.log(message),
+    plan: showPlan,
+    progress: (message) => console.log(message),
     complete: (report) => {
-      stop("Configuration and dependency installation finished.");
       const files = report.completed.filter(
         (operation) => operation.kind === "write-file" || operation.kind === "remove-file",
       );
-      clack.outro(
+      console.log(
         `Completed: ${files.length} file changes; dependencies ${report.dependencyWork}.`,
       );
       showBundleNotes(report.notes);
     },
-  };
-  return {
-    presentation,
-    failure: (error: unknown): void => {
-      stop("Setup did not complete.", true);
-      showFailure(error);
-    },
-  };
-}
+  } satisfies SetupPresentation;
+});
 
-const showPlan: SetupPresentation["plan"] = (plan) => {
+export function showPlan(plan: ChangePlan): void {
   const files = plan.files.filter((file) => file.kind !== "noop");
   const entries = plan.packageEntries.filter((entry) => entry.kind !== "noop");
-  clack.note(
+  console.log(
     [
+      "Read-only change plan",
+      `Target: ${plan.snapshot.root}`,
       ...(plan.sources ?? []).map((source) => `Policy: ${source.repository}@${source.commit}`),
       ...(plan.bundles ?? []).map(
         (bundle) =>
@@ -152,7 +114,7 @@ const showPlan: SetupPresentation["plan"] = (plan) => {
       ),
       ...entries.map(
         (entry) =>
-          `${entry.kind}: ${entry.section}.${entry.name}: ${JSON.stringify(entry.before)} → ${JSON.stringify(entry.after)}`,
+          `${entry.kind}: ${entry.section}.${entry.name}${entry.conflict ? " [conflict]" : ""}: ${JSON.stringify(entry.before)} → ${JSON.stringify(entry.after)}`,
       ),
       files.length > 0 ? "" : "Configuration already matches; no file writes.",
       "Dependencies: run the selected package manager's install after configuration.",
@@ -160,29 +122,24 @@ const showPlan: SetupPresentation["plan"] = (plan) => {
     ]
       .filter(Boolean)
       .join("\n"),
-    "Read-only change plan",
   );
-};
+}
 
-function showFailure(error: unknown): void {
+export function describeFailure(error: unknown): string {
   if (Schema.is(Cancelled)(error)) {
-    clack.cancel("Cancelled before application. No project writes or installation.");
-    return;
+    return "Cancelled before application. No project writes or installation.";
   }
-  clack.log.error(error instanceof Error ? error.message : String(error));
+  const message = error instanceof Error ? error.message : String(error);
   if (Schema.is(ApplicationError)(error)) {
-    clack.note(
-      [
-        `Completed: ${error.report.completed.length === 0 ? "none" : error.report.completed.map((op) => `${op.kind} ${op.path}`).join(", ")}`,
-        `Incomplete: ${error.report.incomplete.length === 0 ? "none" : error.report.incomplete.map((op) => `${op.kind} ${op.path}`).join(", ")}`,
-        `Dependencies: ${error.report.dependencyWork}.`,
-        error.report.retry ?? "Inspect the project before retrying.",
-        "Already applied changes remain; no rollback was performed.",
-      ].join("\n"),
+    return [
+      message,
       "Partial completion / failure",
-    );
-  } else {
-    clack.log.info("Stopped before application. No project writes or installation.");
+      `Completed: ${error.report.completed.length === 0 ? "none" : error.report.completed.map((op) => `${op.kind} ${op.path}`).join(", ")}`,
+      `Incomplete: ${error.report.incomplete.length === 0 ? "none" : error.report.incomplete.map((op) => `${op.kind} ${op.path}`).join(", ")}`,
+      `Dependencies: ${error.report.dependencyWork}.`,
+      error.report.retry ?? "Inspect the project before retrying.",
+      "Already applied changes remain; no rollback was performed.",
+    ].join("\n");
   }
-  clack.outro("Setup failed.");
+  return message;
 }

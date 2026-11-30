@@ -5,7 +5,7 @@ Run from the target directory containing `package.json`. No terminal or prompts 
 ## Discover exact policy revisions
 
 ```sh
-npx --yes 'ItsEthanDev/buttons' options author/policies --json
+npx --yes 'ItsEthanDev/buttons' source inspect author/policies --json
 ```
 
 The result contains the canonical repository identity, resolved commit, and bundle IDs, descriptions, visibility, dependencies, and input declarations. Repeat for each source. Hidden bundles are dependency-only and cannot be explicitly selected.
@@ -52,4 +52,6 @@ Application writes configuration and cleanup, runs normal package-manager instal
 
 For headless updates, discover new commits and replace the intended source commits in the config. Preserve or explicitly revise bundle selections; removed or dependency-only selected IDs fail rather than silently disappear. To remove a source, omit it from the config; cleanup uses the previous saved source revisions. Never delete seeded project content as part of this cleanup.
 
-Add `--json` to commands for JSON results on stdout and structured errors on stderr. Application reports list completed and incomplete operations, including `install-dependencies`. The `dependencyWork` field is `not-started` before installation, `started` when installation fails, or `completed` after success; installation is never skipped after successful configuration. Successful reports include saved bundle completion notes in `notes`, with `bundle`, `name`, and original `message` text for each entry; failed or declined reports have an empty list. Without `--json`, completion notes appear in titled boxes after the summary. See [completion notes](customize-policy.md#completion-notes) for authoring and display behavior. Exit codes are 0 for success and 1 for failure. Interactive add/update/remove operations require a terminal.
+Add `--json` to `source inspect`, `plan`, or `apply` for a single JSON result on stdout or a structured command error on stderr. Invalid arguments and missing flags use the CLI's normal usage diagnostics even with `--json`. Commands exit with 0 on success and 1 on failure.
+
+Application reports list completed and incomplete operations, including `install-dependencies`. The `dependencyWork` field is `not-started` before installation, `started` when installation fails, or `completed` after success; installation is never skipped after successful configuration. Successful reports include saved bundle completion notes in `notes`, with `bundle`, `name`, and original `message` text for each entry; failed or declined reports have an empty list. Without `--json`, [completion notes](customize-policy.md#completion-notes) are printed as text after the summary.

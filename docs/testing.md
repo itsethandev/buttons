@@ -22,7 +22,7 @@ Packaging tests may check that policy files ship unchanged without prescribing t
 
 ## Run checks
 
-Run checks with Bun. Vitest also requires Node.js 22.12+ on the 22 release line, Node.js 24, or Node.js 26+. This requirement applies to tests, not to the installed CLI.
+Run checks with Bun and Node.js 22.19+ on the 22 release line, Node.js 24, or Node.js 26+.
 
 - `bun run check:precommit` checks working-tree formatting and lint. It does not run tests or check the dependency graph.
 - `bun run check:ci` runs type checking, the default test suite, formatting, lint, and dependency-graph checks. The GitHub Actions Quality workflow runs these same checks.
