@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify, stripVTControlCharacters } from "node:util";
+
+import { test } from "vitest";
 
 const exec = promisify(execFile);
 const render = async (scenario: string, color = false): Promise<string> => {
@@ -19,7 +20,7 @@ const render = async (scenario: string, color = false): Promise<string> => {
   return result.stdout + result.stderr;
 };
 
-await test("terminal preview identifies conflicts, package changes, lifecycle effects, and completion", async () => {
+test("terminal preview identifies conflicts, package changes, lifecycle effects, and completion", async () => {
   const output = await render("preview");
   assert.match(output, /Read-only change plan/);
   assert.match(output, /replacement: config.json \[conflict\]/);
@@ -29,7 +30,7 @@ await test("terminal preview identifies conflicts, package changes, lifecycle ef
   assert.match(output, /Completed: 1 file changes; dependencies completed/);
 });
 
-await test("completion ends with titled bundle boxes and renders emphasis with and without color", async () => {
+test("completion ends with titled bundle boxes and renders emphasis with and without color", async () => {
   const plain = await render("preview");
   assert.ok(plain.indexOf("Completed:") < plain.indexOf("Fixture tools"));
   assert.ok(plain.indexOf("Fixture tools") < plain.indexOf("Other tools"));
@@ -45,7 +46,7 @@ await test("completion ends with titled bundle boxes and renders emphasis with a
   assert.match(stripVTControlCharacters(colored), /MIGRATION NOTE/);
 });
 
-await test("terminal failure distinguishes retained partial work from cancellation before application", async () => {
+test("terminal failure distinguishes retained partial work from cancellation before application", async () => {
   const failure = await render("failure");
   assert.match(failure, /Install failed/);
   assert.match(failure, /Completed: write-file config.json/);

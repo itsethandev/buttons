@@ -25,21 +25,22 @@
     "fmt:check": "bun run buttons:fmt:check",
     "lint": "bun run buttons:lint",
     "lint:fix": "bun run buttons:lint:fix",
-    "test": "bun test ./src/modules/*/tests/*.test.ts ./test/*.test.ts",
+    "test": "vitest run",
     "test:cli": "python3 test/cli.pty.py",
-    "test:managers": "bun test --timeout=120000 --max-concurrency=1 ./src/modules/application/tests/real-managers.integration.ts",
-    "test:package": "bun test --timeout=120000 ./test/package.integration.ts",
-    "test:policy": "bun test --timeout=180000 --max-concurrency=1 ./test/policy-compatibility.integration.ts",
+    "test:managers": "vitest run --config test/vitest.integration.config.ts real-managers.integration.ts",
+    "test:package": "vitest run --config test/vitest.integration.config.ts package.integration.ts",
+    "test:policy": "vitest run --config test/vitest.integration.config.ts policy-compatibility.integration.ts",
     "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
     "@clack/prompts": "1.8.1",
-    "effect": "4.1.1",
+    "effect": "4.1.7",
     "jsonc-parser": "3.3.1",
     "tsx": "4.23.15"
   },
   "devDependencies": {
     "@effect/tsgo": "0.63.0",
+    "@effect/vitest": "4.1.7",
     "@types/node": "24.19.2",
     "ajv": "8.17.1",
     "dependency-cruiser": "18.8.0-beta-2",
@@ -48,6 +49,8 @@
     "oxlint": "1.90.0",
     "oxlint-tsgolint": "7.0.2005",
     "typescript": "7.1.0-beta",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
     "yarn": "1.22.22"
   },
   "engines": {

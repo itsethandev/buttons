@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { test } from "node:test";
 
 import { Effect, Schema } from "effect";
+import { test } from "vitest";
 
 import { json, object, manifest as parseManifest } from "../../../../test/shared/assertions.ts";
 import { planProject, type ChangePlan, type PackageManager } from "../../planning/index.ts";
@@ -50,12 +50,12 @@ const declaration = (archive: string | null) => ({
   ...(archive !== null ? { devDependencies: { "managed-dep": `file:../${archive}.tgz` } } : {}),
 });
 for (const manager of ["npm", "pnpm", "yarn", "bun"] as PackageManager[]) {
-  await test(
+  test(
     `${manager}: real install/update/remove/rerun/failure/retry/lifecycle/wrappers`,
-    { timeout: 120000 },
-    async (t) => {
+    { timeout: 120_000 },
+    async ({ onTestFinished }) => {
       const root = await fs.mkdtemp(path.join(os.tmpdir(), `buttons-real-${manager}-`));
-      t.after(() => fs.rm(root, { recursive: true, force: true }));
+      onTestFinished(() => fs.rm(root, { recursive: true, force: true }));
       const project = path.join(root, "project"),
         policy = path.join(root, "policy");
       for (const [name, version, archive] of [

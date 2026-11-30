@@ -3,10 +3,10 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { test } from "node:test";
 import { promisify } from "node:util";
 
 import { Effect } from "effect";
+import { test } from "vitest";
 
 import { nodeManagerOperations } from "../src/modules/application/adapters.ts";
 import {
@@ -99,12 +99,12 @@ async function inspectPackages(audit: string, packages: ReturnType<typeof object
   }
   return count;
 }
-await test(
+test(
   "pinned reference baseline + Tailwind + automation through normal npm adapter, real Oxc and local Husky",
-  { timeout: 180000 },
-  async (t) => {
+  { timeout: 180_000 },
+  async ({ onTestFinished }) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "its-policy-compat-"));
-    t.after(() =>
+    onTestFinished(() =>
       (process.env.BUTTONS_KEEP_FIXTURES ?? "").length > 0
         ? console.error(`Fixture: ${root}`)
         : fs.rm(root, { recursive: true, force: true }),
@@ -307,7 +307,7 @@ await test(
       await fs.readFile(path.join(project, ".husky/pre-commit"), "utf8"),
       "# buttons: managed\nnode --run check\n",
     );
-    t.diagnostic(
+    console.info(
       `Audited ${baselineAudit} baseline and ${combinedAudit} combined installed manifests; 5 normal npm adapter installs; real Oxfmt/Oxlint check/fix + Husky pass/fail; Actions file application only (not executed)`,
     );
   },

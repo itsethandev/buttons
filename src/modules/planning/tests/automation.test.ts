@@ -1,65 +1,80 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { test } from "node:test";
 
+import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
+import { assertFails } from "../../../../test/shared/assertions.ts";
 import { fixture } from "../../../../test/shared/fixtures.ts";
 import { resolveInputs } from "../../policy/index.ts";
 import { planProject } from "../index.ts";
-const run = Effect.runPromise;
 for (const operation of ["seed", "replace"] as const) {
-  await test(`${operation} applies to documentation, hooks, and workflows without filename inference`, async (t) => {
-    const f = await fixture(t);
-    const targets = ["docs/module-index.md", ".husky/pre-commit", ".github/workflows/quality.yml"];
-    await f.add("automation", {
-      name: "Automation",
-      requires: [],
-      files: targets.map((target, index) => ({
-        source: `files/${index}`,
-        target,
-        operation,
-        executable: target.startsWith(".husky/"),
-      })),
-    });
-    await fs.mkdir(path.join(f.policy, "automation/files"));
-    for (const [index, target] of targets.entries()) {
-      await fs.writeFile(
-        path.join(f.policy, `automation/files/${index}`),
-        `contribution ${index}\n`,
+  it.effect(
+    `${operation} applies to documentation, hooks, and workflows without filename inference`,
+    Effect.fnUntraced(function* (t: TestContext) {
+      const f = yield* Effect.promise(() => fixture(t));
+      const targets = [
+        "docs/module-index.md",
+        ".husky/pre-commit",
+        ".github/workflows/quality.yml",
+      ];
+      yield* Effect.promise(() =>
+        f.add("automation", {
+          name: "Automation",
+          requires: [],
+          files: targets.map((target, index) => ({
+            source: `files/${index}`,
+            target,
+            operation,
+            executable: target.startsWith(".husky/"),
+          })),
+        }),
       );
-      await fs.mkdir(path.dirname(path.join(f.project, target)), { recursive: true });
-      await fs.writeFile(path.join(f.project, target), "project content\n");
-    }
-    const resolved = await run(resolveInputs(await f.load(["automation"]), {}));
-    const plan = await run(planProject(f.project, resolved, { manager: "npm" }));
-    for (const target of targets) {
-      assert.equal(
-        plan.files.find((file) => file.path === target)?.kind,
-        operation === "seed" ? "noop" : "replacement",
-      );
-    }
-  });
+      yield* Effect.promise(() => fs.mkdir(path.join(f.policy, "automation/files")));
+      for (const [index, target] of targets.entries()) {
+        yield* Effect.promise(() =>
+          fs.writeFile(path.join(f.policy, `automation/files/${index}`), `contribution ${index}\n`),
+        );
+        yield* Effect.promise(() =>
+          fs.mkdir(path.dirname(path.join(f.project, target)), { recursive: true }),
+        );
+        yield* Effect.promise(() =>
+          fs.writeFile(path.join(f.project, target), "project content\n"),
+        );
+      }
+      const resolved = yield* resolveInputs(yield* f.load(["automation"]), {});
+      const plan = yield* planProject(f.project, resolved, { manager: "npm" });
+      for (const target of targets) {
+        assert.equal(
+          plan.files.find((file) => file.path === target)?.kind,
+          operation === "seed" ? "noop" : "replacement",
+        );
+      }
+    }),
+  );
 }
-await test("overlapping seed destinations fail even when the target already exists", async (t) => {
-  const f = await fixture(t);
-  for (const id of ["one", "two"]) {
-    await f.add(id, {
-      name: id,
-      requires: [],
-      files: [{ source: "files/doc", target: "doc.md", operation: "seed" }],
-    });
-    await fs.mkdir(path.join(f.policy, id, "files"));
-    await fs.writeFile(path.join(f.policy, id, "files/doc"), id);
-  }
-  await fs.writeFile(path.join(f.project, "doc.md"), "existing");
-  await assert.rejects(
-    run(
-      planProject(f.project, await run(resolveInputs(await f.load(["one", "two"]), {})), {
+it.effect(
+  "overlapping seed destinations fail even when the target already exists",
+  Effect.fnUntraced(function* (t: TestContext) {
+    const f = yield* Effect.promise(() => fixture(t));
+    for (const id of ["one", "two"]) {
+      yield* Effect.promise(() =>
+        f.add(id, {
+          name: id,
+          requires: [],
+          files: [{ source: "files/doc", target: "doc.md", operation: "seed" }],
+        }),
+      );
+      yield* Effect.promise(() => fs.mkdir(path.join(f.policy, id, "files")));
+      yield* Effect.promise(() => fs.writeFile(path.join(f.policy, id, "files/doc"), id));
+    }
+    yield* Effect.promise(() => fs.writeFile(path.join(f.project, "doc.md"), "existing"));
+    yield* assertFails(
+      planProject(f.project, yield* resolveInputs(yield* f.load(["one", "two"]), {}), {
         manager: "npm",
       }),
-    ),
-    /Different complete-file/,
-  );
-});
+      /Different complete-file/,
+    );
+  }),
+);
