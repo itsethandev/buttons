@@ -75,15 +75,8 @@ bun install --frozen-lockfile --ignore-scripts
 node /absolute/path/to/buttons/bin/buttons.js source add author/policies
 ```
 
-No build is needed. `src/cli.ts` defines the Effect CLI command tree. The workflows and terminal presentation live in six modules under `src/modules/`:
+No build is needed. `src/cli.ts` defines the Effect CLI command tree and selects text or JSON output. See the [module catalog](src/modules/README.md) for workflow and presentation responsibilities.
 
-- `policy`: source fetching/cache, declarations, dependency graphs, inputs, and saved intent.
-- `planning`: file/package composition, conflict detection, cleanup, and target snapshots.
-- `application`: exact approved-plan application and package-manager operations.
-- `setup`: interactive workflow and shared multi-source planning coordination.
-- `terminal`: Effect prompts, plan previews, and outcome messages.
-- `headless`: noninteractive source inspection, configuration, and saved-plan operations.
-
-Module-root files are public entry points. Implementation lives in `lib/`, with module-owned tests in `tests/`. Cross-module callers and tests use public entry points, never another module's internals or test helpers. Module tests are excluded from installed packages and generator fingerprints. Executable fingerprints exclude policy content because policy revisions are independent.
+Module tests are excluded from installed packages and generator fingerprints. Executable fingerprints exclude policy content because policy revisions are independent.
 
 The authored `policy/` remains a normal source repository alongside the implementation; it does not provide a built-in default. Local uncommitted policy edits do not affect fetched policy revisions. Follow [project standards](STANDARDS.md) and [testing guidance](docs/testing.md).

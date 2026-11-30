@@ -5,9 +5,10 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails, defined, encodeJson } from "../../../../tests/shared/assertions.ts";
+import { assertFails, encodeJson } from "../../../../tests/shared/assertions.ts";
 import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
-import { loadPreviousIntent, type SourceStore } from "../../policy/index.ts";
+import { loadPreviousIntent } from "../../policy/index.ts";
+import type { SourceStore } from "../../sources/index.ts";
 import { Cancelled, setup } from "../index.ts";
 import { dialogue, ready } from "./workflow-fixtures.ts";
 it.effect(
@@ -25,7 +26,7 @@ it.effect(
     });
     assert.equal(report.status, "no-sources");
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
-    assert.match(defined(d.notes[0]), /add owner\/repo/);
+    assert.deepEqual(d.notes, [{ kind: "no-sources" }]);
   }),
 );
 it.effect(
@@ -109,7 +110,14 @@ it.effect(
       dependencies: () => ready,
     });
     assert.equal(d.shown[0]?.ids.includes("shared"), false);
-    assert.ok(d.notes.some((note) => /shared.*required by.*top/.test(note)));
+    assert.ok(
+      d.notes.some(
+        (note) =>
+          note.kind === "included-dependency" &&
+          note.bundle === "example/fork:shared" &&
+          note.requiredBy.includes("example/fork:top"),
+      ),
+    );
     assert.deepEqual((yield* loadPreviousIntent(f.project))?.sources[0]?.bundles, ["top"]);
   }),
 );
@@ -257,7 +265,11 @@ it.effect(
       "declined",
     );
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
-    assert.ok(declined.notes.some((note) => /extra.*Revise selections/.test(note)));
+    assert.ok(
+      declined.notes.some(
+        (note) => note.kind === "retired-selections" && note.ids.includes("extra"),
+      ),
+    );
     const accepted = dialogue({ selections: { "example/fork": ["base"] } });
     yield* setup({ ...options, command: "update", sources, presentation: accepted.ui });
     assert.deepEqual((yield* loadPreviousIntent(f.project))?.sources[0]?.bundles, ["base"]);

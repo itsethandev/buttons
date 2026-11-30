@@ -241,7 +241,8 @@ export const cliScenarios: ReadonlyArray<{
       await assert.rejects(f.cli("source", "inspect", "invalid", "--json"), {
         code: 1,
         stdout: "",
-        stderr: /^\{"error":\{"code":/,
+        stderr:
+          /^\{"error":\{"code":"BundleError","message":"invalid: invalid \[source\]: Expected GitHub owner\/repo"/,
       });
       const config = await f.setupConfig(["base", "ci", "example"], {
         base: { count: 3, enabled: true },

@@ -1,6 +1,5 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stripVTControlCharacters } from "node:util";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -8,13 +7,21 @@ import { Console, Effect, Layer, Option, Runtime, Schema, Stdio, Stream } from "
 import { Argument, CliConfig, Command, Flag, GlobalFlag } from "effect/cli";
 
 import manifest from "../package.json" with { type: "json" };
-import { applySavedPlan, inspectSource, savePlan } from "./modules/headless/index.ts";
-import { Cancelled, setup, type SetupOptions } from "./modules/setup/index.ts";
+import {
+  applySavedPlan,
+  Cancelled,
+  inspectSource,
+  savePlan,
+  setup,
+  type SetupOptions,
+} from "./modules/setup/index.ts";
 import {
   makeTerminalPresentation,
   describeFailure,
-  showBundleNotes,
-  showPlan,
+  showApplicationReport,
+  showDeclined,
+  showSavedPlan,
+  showSourceInspection,
 } from "./modules/terminal/index.ts";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -51,7 +58,7 @@ const runSetup = (change: Pick<SetupOptions, "command" | "repository"> = {}) =>
       presentation,
     });
     if (report.status === "declined") {
-      yield* Console.log("Plan declined. No project writes or installation.");
+      yield* showDeclined;
     }
   }).pipe(
     Effect.catch((cause) =>
@@ -63,7 +70,7 @@ const runSetup = (change: Pick<SetupOptions, "command" | "repository"> = {}) =>
     ),
   );
 
-function runHeadless<A, E extends { readonly _tag: string; readonly message: string }>(
+function presentResult<A, E extends { readonly _tag: string; readonly message: string }>(
   operation: Effect.Effect<A, E>,
   asJson: boolean,
   show: (result: A) => void,
@@ -102,27 +109,7 @@ const remove = Command.make("remove", { repository: repositoryArgument }, ({ rep
 const inspect = Command.make(
   "inspect",
   { repository: repositoryArgument, json: jsonFlag },
-  ({ repository, json }) =>
-    runHeadless(inspectSource(repository), json, (source) => {
-      console.log(`Policy: ${source.repository}@${source.commit}`);
-      const { bundles } = source;
-      if (bundles.length === 0) {
-        console.log("No bundles available.");
-      }
-      for (const bundle of bundles) {
-        const name = stripVTControlCharacters(bundle.name);
-        console.log(`- ${bundle.id}: ${name}${bundle.hidden ? " (dependency only)" : ""}`);
-        console.log(`  ${stripVTControlCharacters(bundle.description)}`);
-        if (bundle.requires.length > 0) {
-          console.log(`  Requires: ${bundle.requires.join(", ")}`);
-        }
-        for (const input of bundle.inputs) {
-          console.log(
-            `  Input ${input.id} (${input.type}): ${stripVTControlCharacters(input.prompt)}`,
-          );
-        }
-      }
-    }),
+  ({ repository, json }) => presentResult(inspectSource(repository), json, showSourceInspection),
 ).pipe(
   Command.withDescription("Show the resolved revision, bundles, and inputs without prompting"),
 );
@@ -139,16 +126,10 @@ const plan = Command.make(
     json: jsonFlag,
   },
   ({ config, out, json }) =>
-    runHeadless(
+    presentResult(
       savePlan({ projectRoot: process.cwd(), packageRoot, configFile: config, out }),
       json,
-      ({ saved, output }) => {
-        console.log(`Package manager: ${saved.manager}`);
-        showPlan(saved.plan);
-        console.log(
-          `Plan saved: ${output}\nNo project configuration changed; no installation performed.`,
-        );
-      },
+      showSavedPlan,
       ({ saved }) => saved,
     ),
 ).pipe(Command.withDescription("Write a reviewable plan without changing project configuration"));
@@ -157,12 +138,7 @@ const apply = Command.make(
   "apply",
   { planFile: Argument.String("plan-file"), json: jsonFlag },
   ({ planFile, json }) =>
-    runHeadless(applySavedPlan(resolve(planFile), packageRoot), json, (report) => {
-      console.log(
-        `Completed: ${report.completed.length} operations; dependencies ${report.dependencyWork}.`,
-      );
-      showBundleNotes(report.notes);
-    }),
+    presentResult(applySavedPlan(resolve(planFile), packageRoot), json, showApplicationReport),
 ).pipe(Command.withDescription("Apply the specified saved plan without prompting"));
 
 const buttons = Command.make("buttons").pipe(

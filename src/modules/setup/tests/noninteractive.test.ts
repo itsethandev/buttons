@@ -23,7 +23,7 @@ it.effect(
   }),
 );
 it.effect(
-  "headless plans are read-only, reject stale targets/runtime, and ignore policy and test edits in executable identity",
+  "saving a plan leaves the target unchanged, and applying rejects stale targets or executables",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));
     yield* Effect.promise(() =>

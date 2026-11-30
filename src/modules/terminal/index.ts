@@ -1,2 +1,2 @@
-export { describeFailure, makeTerminalPresentation, showPlan } from "./lib/presentation.ts";
-export { showBundleNotes } from "./lib/notes.ts";
+export { describeFailure, makeTerminalPresentation, showDeclined } from "./lib/presentation.ts";
+export { showApplicationReport, showSavedPlan, showSourceInspection } from "./lib/results.ts";

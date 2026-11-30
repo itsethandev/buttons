@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 import { Effect } from "effect";
 
-import { safePath } from "../../policy/documents.ts";
+import { safePath } from "../../../portable-path.ts";
 import type { FileState, TargetSnapshot } from "../plan.ts";
 import { PlanError } from "./plan-errors.ts";
 const error = (source: string, detail: string) => new PlanError({ source, field: "$", detail });

@@ -10,7 +10,8 @@ export const BundleNote = Schema.Struct({
 export type BundleNote = typeof BundleNote.Type;
 
 /** Target-manager choice determines generated script invocations. */
-export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
+export const PackageManager = Schema.Literals(["npm", "pnpm", "yarn", "bun"]);
+export type PackageManager = typeof PackageManager.Type;
 
 /** Exact bytes and permission bits, not a decoded/reformatted approximation. */
 export type FileState =

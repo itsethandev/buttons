@@ -3,11 +3,11 @@ import { stripVTControlCharacters } from "node:util";
 import { Console, Effect, Schema } from "effect";
 import { Prompt } from "effect/cli";
 
+import { safePath } from "../../../portable-path.ts";
 import { ApplicationError } from "../../application/index.ts";
 import type { ChangePlan } from "../../planning/index.ts";
-import { safePath } from "../../policy/documents.ts";
 import type { DeclaredInput } from "../../policy/index.ts";
-import { Cancelled, type SetupPresentation } from "../../setup/index.ts";
+import { Cancelled, type SetupNotice, type SetupPresentation } from "../../setup/index.ts";
 import { showBundleNotes } from "./notes.ts";
 
 function validate(declaration: DeclaredInput, text: string) {
@@ -80,10 +80,18 @@ export const makeTerminalPresentation = Effect.gen(function* () {
           ),
         ),
       ),
-    confirm: (message) => ask(Prompt.Confirm({ message })),
-    note: (message) => console.log(message),
+    confirm: (question) =>
+      ask(
+        Prompt.Confirm({
+          message:
+            question.kind === "apply"
+              ? "Apply this plan, then run the package manager's install (including lifecycle scripts)?"
+              : `Replace retired explicit selections ${question.ids.join(", ")} with the displayed choices?`,
+        }),
+      ),
+    note: (notice) => console.log(describeNotice(notice)),
     plan: showPlan,
-    progress: (message) => console.log(message),
+    applying: () => console.log("Applying approved configuration, then installing dependencies…"),
     complete: (report) => {
       const files = report.completed.filter(
         (operation) => operation.kind === "write-file" || operation.kind === "remove-file",
@@ -95,6 +103,18 @@ export const makeTerminalPresentation = Effect.gen(function* () {
     },
   } satisfies SetupPresentation;
 });
+
+function describeNotice(notice: SetupNotice): string {
+  if (notice.kind === "no-sources") {
+    return "No policy sources configured. Run: buttons source add owner/repo";
+  }
+  if (notice.kind === "retired-selections") {
+    return `${notice.repository}: saved selections are missing or dependency-only: ${notice.ids.join(", ")}. Revise selections explicitly before proceeding.`;
+  }
+  return `Included dependency ${notice.bundle}; required by ${notice.requiredBy.join(", ")}`;
+}
+
+export const showDeclined = Console.log("Plan declined. No project writes or installation.");
 
 export function showPlan(plan: ChangePlan): void {
   const files = plan.files.filter((file) => file.kind !== "noop");

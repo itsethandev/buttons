@@ -3,11 +3,11 @@ import * as path from "node:path";
 
 import { Effect, Schema } from "effect";
 
+import { commitPattern } from "../../sources/index.ts";
 import { BundleError } from "./bundle-errors.ts";
 import { decode, json, readText, unique, validate } from "./bundle-io.ts";
 
 export const selectionFilename = ".buttons.json";
-export const commitPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const Id = Schema.String.check(
   Schema.makeFilter(
     (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) || "Expected a lowercase hyphenated ID",

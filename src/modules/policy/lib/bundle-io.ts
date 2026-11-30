@@ -6,6 +6,7 @@ import { TextDecoder } from "node:util";
 import { Effect, Schema } from "effect";
 import { parse, printParseErrorCode, visit, type ParseError } from "jsonc-parser";
 
+import { safePath } from "../../../portable-path.ts";
 import { BundleError } from "./bundle-errors.ts";
 import type { JsonValue } from "./bundle-types.ts";
 
@@ -31,25 +32,6 @@ export const validate = (
 ): Effect.Effect<void, BundleError> =>
   valid ? Effect.void : Effect.fail(fail(ctx, field, detail));
 
-/** Portable target-relative names; never interpret Windows paths on POSIX. */
-export function safePath(value: string): boolean {
-  return (
-    value.length > 0 &&
-    // oxlint-disable-next-line no-control-regex -- Portable paths must reject control characters.
-    !/[\\:<>"|?*\x00-\x1f\x7f]/.test(value) &&
-    value
-      .split("/")
-      .every(
-        (part) =>
-          part.length > 0 &&
-          part !== "." &&
-          part !== ".." &&
-          !/[. ]$/.test(part) &&
-          !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part) &&
-          ![".git", "node_modules"].includes(part.toLowerCase()),
-      )
-  );
-}
 export const checkPath = (
   ctx: Context,
   field: string,
