@@ -36,6 +36,7 @@
     "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
+    "@clack/prompts": "1.8.1",
     "@effect/platform-node": "4.1.7",
     "effect": "4.1.7",
     "jsonc-parser": "3.3.1",

@@ -16,12 +16,12 @@ import {
   type SetupOptions,
 } from "./modules/setup/index.ts";
 import {
-  makeTerminalPresentation,
-  describeFailure,
   showApplicationReport,
   showDeclined,
+  showFailure,
   showSavedPlan,
   showSourceInspection,
+  withTerminalPresentation,
 } from "./modules/terminal/index.ts";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -50,19 +50,16 @@ const writeError = (message: string) =>
 const runSetup = (change: Pick<SetupOptions, "command" | "repository"> = {}) =>
   Effect.gen(function* () {
     const stdio = yield* Stdio.Stdio;
-    const presentation = yield* makeTerminalPresentation;
-    const report = yield* setup({
-      ...change,
-      interactive: (yield* stdio.stdinIsTerminal) && (yield* stdio.stdoutIsTerminal),
-      projectRoot: process.cwd(),
-      presentation,
-    });
+    const interactive = (yield* stdio.stdinIsTerminal) && (yield* stdio.stdoutIsTerminal);
+    const report = yield* withTerminalPresentation(interactive, (presentation) =>
+      setup({ ...change, interactive, projectRoot: process.cwd(), presentation }),
+    );
     if (report.status === "declined") {
       yield* showDeclined;
     }
   }).pipe(
     Effect.catch((cause) =>
-      writeError(describeFailure(cause)).pipe(
+      showFailure(cause).pipe(
         Effect.andThen(
           Schema.is(Cancelled)(cause) ? Effect.interrupt : new ReportedFailure({ cause }),
         ),
@@ -80,10 +77,11 @@ function presentResult<A, E extends { readonly _tag: string; readonly message: s
     onSuccess: (result) =>
       asJson ? Console.log(encodeJson(jsonValue(result))) : Effect.sync(() => show(result)),
     onFailure: (cause) =>
-      writeError(
-        asJson
-          ? encodeJson({ error: { code: cause._tag, message: cause.message, details: cause } })
-          : describeFailure(cause),
+      (asJson
+        ? writeError(
+            encodeJson({ error: { code: cause._tag, message: cause.message, details: cause } }),
+          )
+        : showFailure(cause)
       ).pipe(Effect.andThen(new ReportedFailure({ cause }))),
   });
 }

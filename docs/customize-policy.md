@@ -59,9 +59,9 @@ Declare an optional `note` in `bundle.json` for follow-up guidance:
 }
 ```
 
-After successful application, the CLI prints each selected bundle's name and note after the completion summary. Required bundles' notes are included. Notes repeat on successful reruns, even when no configuration changes; write them so they remain accurate after the suggested work is done. Failed or declined applications do not emit completion notes.
+After successful application, bundle notes follow the completion summary. In a terminal, each note appears in a box titled with its bundle name. Required bundles' notes are included. Notes repeat on successful reruns, even when no configuration changes; write them so they remain accurate after the suggested work is done. Failed or declined applications do not emit completion notes.
 
-Notes are informational text, not executable hooks. Terminal output preserves newlines and strips terminal escape sequences and `**emphasis**` markers. Saved plans capture the original notes; JSON application results expose them as `notes` entries containing `bundle` (the source-qualified key), `name`, and `message`.
+Notes are informational text, not executable hooks. Terminal output preserves newlines and supports `**bold emphasis**`, not general Markdown. The CLI strips terminal escape sequences from note content and omits emphasis markers in plain-text output. Saved plans capture the original notes; JSON application results expose them as `notes` entries containing `bundle` (the source-qualified key), `name`, and `message`.
 
 ## Declare file ownership
 

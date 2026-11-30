@@ -1,13 +1,23 @@
 import { stripVTControlCharacters } from "node:util";
 
+import * as clack from "@clack/prompts";
+
 import type { ApplicationReport } from "../../application/index.ts";
 import type { SavedPlan } from "../../planning/index.ts";
 import type { SourceInspection } from "../../setup/index.ts";
 import { showBundleNotes } from "./notes.ts";
 import { showPlan } from "./presentation.ts";
 
+function showStatus(message: string, level: "info" | "success" = "info") {
+  if (process.stdout.isTTY) {
+    clack.log[level](message, { withGuide: false });
+  } else {
+    console.log(message);
+  }
+}
+
 export function showSourceInspection(source: SourceInspection): void {
-  console.log(`Policy: ${source.repository}@${source.commit}`);
+  showStatus(`Policy: ${source.repository}@${source.commit}`);
   if (source.bundles.length === 0) {
     console.log("No bundles available.");
   }
@@ -29,16 +39,18 @@ export function showSavedPlan(result: {
   readonly output: string;
 }): void {
   const { saved, output } = result;
-  console.log(`Package manager: ${saved.manager}`);
+  showStatus(`Package manager: ${saved.manager}`);
   showPlan(saved.plan);
-  console.log(
+  showStatus(
     `Plan saved: ${output}\nNo project configuration changed; no installation performed.`,
+    "success",
   );
 }
 
 export function showApplicationReport(report: ApplicationReport): void {
-  console.log(
+  showStatus(
     `Completed: ${report.completed.length} operations; dependencies ${report.dependencyWork}.`,
+    "success",
   );
   showBundleNotes(report.notes);
 }

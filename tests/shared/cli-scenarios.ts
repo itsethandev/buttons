@@ -155,8 +155,9 @@ export const cliScenarios: ReadonlyArray<{
     name: "interactive selection validates answers, reruns pinned intent, and can decline removal",
     async run(f) {
       const first = await f.terminal("source", "add", repository);
+      await first.expect("Buttons");
       await first.expect(`Choose ${repository}`);
-      first.send(" \r");
+      first.send(" \x1b[B \x1b[B \r");
       await first.expect(`Included dependency ${repository}:shared`);
       await first.expect("Number of fixtures?");
       first.send("\x7fbad\r");
@@ -166,7 +167,7 @@ export const cliScenarios: ReadonlyArray<{
       first.send("\r");
       await first.expect("Read-only change plan");
       await first.expect("Apply this plan");
-      first.send("y");
+      first.send("y\r");
       completedWithNote(await first.finish(0));
       const intent = await f.intent();
       assert.equal(intent.commit, f.initial);
@@ -182,7 +183,7 @@ export const cliScenarios: ReadonlyArray<{
       await rerun.expect("Enable fixture?");
       rerun.send("\r");
       await rerun.expect("Apply this plan");
-      rerun.send("y");
+      rerun.send("y\r");
       const repeated = await rerun.finish(0);
       assert.match(repeated, /Completed: 0 file changes/);
       completedWithNote(repeated);
@@ -221,7 +222,7 @@ export const cliScenarios: ReadonlyArray<{
       const update = await f.terminal("source", "update");
       await update.expect(`removal: ${workflow}`);
       await update.expect("Apply this plan");
-      update.send("y");
+      update.send("y\r");
       await update.finish(0);
       assert.equal((await f.state())[workflow], undefined);
       assert.equal((await f.intent()).commit, updated);
@@ -260,10 +261,12 @@ export const cliScenarios: ReadonlyArray<{
         stdout: "",
       });
       const next = f.planPath("rerun.plan.json");
-      await f.cli("plan", "--config", config, "--out", next);
+      const plainPlan = await f.cli("plan", "--config", config, "--out", next);
+      assert.match(plainPlan.stdout, /^Read-only change plan$/m);
+      assert.doesNotMatch(plainPlan.stdout, /[╭╮╰╯]/);
       const plain = (await f.cli("apply", next)).stdout;
       completedWithNote(plain);
-      assert.match(plain, /Fixture tooling/);
+      assert.match(plain, /^Fixture tooling$/m);
     },
   },
 ];

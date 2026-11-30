@@ -36,4 +36,4 @@ List each module below with a link to its directory and a brief description of i
 | [policy](policy/)           | Interpret bundles and their dependencies, validate selections and inputs, and read saved intent.                             |
 | [setup](setup/)             | Coordinate interactive setup, source inspection, and planning or application without prompts.                                |
 | [sources](sources/)         | Resolve repository identities and fetch or reuse cached policy trees at exact commits.                                       |
-| [terminal](terminal/)       | Provide terminal prompts and render human-readable output for interactive and noninteractive commands.                       |
+| [terminal](terminal/)       | Use Clack for prompts and terminal presentation; render plain text when output is redirected.                                |

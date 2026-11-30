@@ -6,13 +6,17 @@ import { promisify, stripVTControlCharacters } from "node:util";
 import { test } from "vitest";
 
 const exec = promisify(execFile);
-const render = async (scenario: string): Promise<string> => {
-  const result = await exec("node", [
-    "--import",
-    "tsx",
-    fileURLToPath(new URL("./presentation.probe.ts", import.meta.url)),
-    scenario,
-  ]);
+const render = async (scenario: string, color = false): Promise<string> => {
+  const result = await exec(
+    "node",
+    [
+      "--import",
+      "tsx",
+      fileURLToPath(new URL("./presentation.probe.ts", import.meta.url)),
+      scenario,
+    ],
+    { env: { ...process.env, NO_COLOR: color ? undefined : "1", FORCE_COLOR: color ? "1" : "0" } },
+  );
   return result.stdout + result.stderr;
 };
 
@@ -23,23 +27,28 @@ test("terminal preview identifies conflicts, package changes, lifecycle effects,
   assert.match(output, /selected configuration/);
   assert.match(output, /scripts\.check \[conflict\]: "old" → "new"/);
   assert.match(output, /may run lifecycle scripts/);
+  assert.match(output, /Configuration and dependency installation finished/);
   assert.match(output, /Completed: 1 file changes; dependencies completed/);
 });
 
-test("completion shows titled bundle notes as plain text after the summary", async () => {
+test("interactive completion shows titled boxes with optional color and sanitized note text", async () => {
   const plain = await render("preview");
   assert.ok(plain.indexOf("Completed:") < plain.indexOf("Fixture tools"));
   assert.ok(plain.indexOf("Fixture tools") < plain.indexOf("Other tools"));
-  assert.match(plain, /^Fixture tools$/m);
+  assert.match(plain, /Fixture tools ─+╮/);
   assert.match(plain, /MIGRATION NOTE/);
   assert.match(plain, /Read docs\/guide.md\./);
   assert.match(plain, /Keep this second line\./);
   assert.doesNotMatch(plain, /\*\*/);
-  assert.equal(stripVTControlCharacters(plain), plain);
+  assert.ok(!plain.includes("\x1b[2J"));
+  const colored = await render("preview", true);
+  assert.ok(colored.includes("\x1b[1mMIGRATION NOTE"));
+  assert.match(stripVTControlCharacters(colored), /Fixture tools ─+╮/);
 });
 
 test("terminal failure distinguishes retained partial work from cancellation before application", async () => {
   const failure = await render("failure");
+  assert.match(failure, /Setup did not complete/);
   assert.match(failure, /Install failed/);
   assert.match(failure, /Completed: write-file config.json/);
   assert.match(failure, /Incomplete: install-dependencies package.json/);
