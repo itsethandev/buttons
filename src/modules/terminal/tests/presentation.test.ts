@@ -25,12 +25,13 @@ test("terminal preview identifies conflicts, package changes, lifecycle effects,
   assert.match(output, /Read-only change plan/);
   assert.match(output, /replacement: config.json \[conflict\]/);
   assert.match(output, /selected configuration/);
-  assert.match(output, /scripts.check: "old" → "new"/);
+  assert.match(output, /scripts\.check \[conflict\]: "old" → "new"/);
   assert.match(output, /may run lifecycle scripts/);
+  assert.match(output, /Configuration and dependency installation finished/);
   assert.match(output, /Completed: 1 file changes; dependencies completed/);
 });
 
-test("completion ends with titled bundle boxes and renders emphasis with and without color", async () => {
+test("interactive completion shows titled boxes with optional color and sanitized note text", async () => {
   const plain = await render("preview");
   assert.ok(plain.indexOf("Completed:") < plain.indexOf("Fixture tools"));
   assert.ok(plain.indexOf("Fixture tools") < plain.indexOf("Other tools"));
@@ -39,15 +40,15 @@ test("completion ends with titled bundle boxes and renders emphasis with and wit
   assert.match(plain, /Read docs\/guide.md\./);
   assert.match(plain, /Keep this second line\./);
   assert.doesNotMatch(plain, /\*\*/);
-  assert.equal(stripVTControlCharacters(plain), plain);
+  assert.ok(!plain.includes("\x1b[2J"));
   const colored = await render("preview", true);
-  assert.ok(colored.includes("\u001b[1m"));
-  assert.ok(colored.includes("\u001b[36m"));
-  assert.match(stripVTControlCharacters(colored), /MIGRATION NOTE/);
+  assert.ok(colored.includes("\x1b[1mMIGRATION NOTE"));
+  assert.match(stripVTControlCharacters(colored), /Fixture tools ─+╮/);
 });
 
 test("terminal failure distinguishes retained partial work from cancellation before application", async () => {
   const failure = await render("failure");
+  assert.match(failure, /Setup did not complete/);
   assert.match(failure, /Install failed/);
   assert.match(failure, /Completed: write-file config.json/);
   assert.match(failure, /Incomplete: install-dependencies package.json/);

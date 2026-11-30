@@ -4,15 +4,29 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 
-import { BundleError } from "./bundle-errors.ts";
-import { safePath } from "./bundle-io.ts";
-import { commitPattern } from "./selections.ts";
+import { safePath } from "../../../portable-path.ts";
 
 const exec = promisify(execFile);
+export const commitPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+
+export interface SourceRevision {
+  readonly repository: string;
+  readonly commit: string;
+}
+
+export class SourceError extends Schema.TaggedError<
+  SourceError,
+  { readonly brand: unique symbol }
+>()("SourceError", { reference: Schema.String, detail: Schema.String }) {
+  override get message(): string {
+    return this.detail;
+  }
+}
+
 /** The external GitHub transport; tests can provide isolated local repositories. */
-export interface SourceTransport {
+interface SourceTransport {
   readonly resolve: (repository: string) => Promise<string>;
   readonly materialize: (repository: string, commit: string, destination: string) => Promise<void>;
 }
@@ -20,7 +34,7 @@ export interface SourceStore {
   readonly resolve: (
     repository: string,
     commit?: string,
-  ) => Effect.Effect<{ repository: string; commit: string; root: string }, BundleError>;
+  ) => Effect.Effect<SourceRevision & { readonly root: string }, SourceError>;
 }
 export function repositoryIdentity(value: string): string {
   if (
@@ -154,10 +168,8 @@ export function createSourceStore(
           return { repository, commit, root: path.join(destination, "policy") };
         },
         catch: (cause) =>
-          new BundleError({
-            bundle: reference,
-            source: reference,
-            field: "source",
+          new SourceError({
+            reference,
             detail: cause instanceof Error ? cause.message : String(cause),
           }),
       }),

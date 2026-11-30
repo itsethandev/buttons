@@ -12,7 +12,6 @@ export {
   SourceConfig,
   qualifiedAnswers,
   validateSources,
-  commitPattern,
   decodeSavedIntent,
   loadPreviousIntent,
   selectionFilename,
@@ -28,14 +27,6 @@ export type {
   NativeFile,
   PolicyCatalog,
   PolicySelections,
-  SourceRevision,
   PolicySource,
   FileDeclaration,
 } from "./lib/bundle-types.ts";
-
-export {
-  createSourceStore,
-  repositoryIdentity,
-  type SourceStore,
-  type SourceTransport,
-} from "./lib/sources.ts";

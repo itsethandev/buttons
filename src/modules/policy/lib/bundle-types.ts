@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { SourceRevision } from "../../sources/index.ts";
+
 const Text = Schema.String.check(
   Schema.makeFilter((value) => value.trim().length > 0 || "Must not be blank"),
 );
@@ -64,10 +66,6 @@ export type JsonValue =
   | string
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue };
-export interface SourceRevision {
-  readonly repository: string;
-  readonly commit: string;
-}
 export interface PolicySource extends SourceRevision {
   readonly root: string;
   readonly bundles: readonly string[];

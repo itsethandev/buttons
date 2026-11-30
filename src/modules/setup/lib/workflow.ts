@@ -11,24 +11,12 @@ import {
   type ManagerResolution,
   type TargetManager,
 } from "../../application/index.ts";
+import { type ChangePlan, type PlanError, type PackageManager } from "../../planning/index.ts";
 import {
-  planProject,
-  type ChangePlan,
-  type PlanError,
-  type PackageManager,
-} from "../../planning/index.ts";
-import { compare } from "../../policy/documents.ts";
-import {
-  createSourceStore,
   discoverPolicy,
-  loadPolicy,
   enumerateInputs,
-  resolveInputs,
   loadPreviousIntent,
   qualifiedAnswers,
-  repositoryIdentity,
-  validateSources,
-  type SourceStore,
   type SourceConfig,
   type BundleError,
   type BundleInfo,
@@ -37,13 +25,31 @@ import {
   type Answer,
   type SavedIntent,
 } from "../../policy/index.ts";
+import { createSourceStore, repositoryIdentity, type SourceStore } from "../../sources/index.ts";
+import { loadSources, prepareSetupPlan, resolvePolicySource } from "./prepare-plan.ts";
 export class Cancelled extends Schema.TaggedError<
   Cancelled,
   {
     readonly brand: unique symbol;
   }
 >()("Cancelled", {}) {}
-export type Question<A> = Effect.Effect<A, Cancelled | OperationError>;
+type Question<A> = Effect.Effect<A, Cancelled | OperationError>;
+export type SetupNotice =
+  | { readonly kind: "no-sources" }
+  | {
+      readonly kind: "retired-selections";
+      readonly repository: string;
+      readonly ids: readonly string[];
+    }
+  | {
+      readonly kind: "included-dependency";
+      readonly bundle: string;
+      readonly requiredBy: readonly string[];
+    };
+type SetupConfirmation =
+  | { readonly kind: "replace-retired"; readonly ids: readonly string[] }
+  | { readonly kind: "apply" };
+
 export interface SetupPresentation {
   readonly choices: (
     source: string,
@@ -59,10 +65,10 @@ export interface SetupPresentation {
       }
     >,
   ) => Question<PackageManager>;
-  readonly confirm: (message: string) => Question<boolean>;
-  readonly note: (message: string) => void;
+  readonly confirm: (question: SetupConfirmation) => Question<boolean>;
+  readonly note: (notice: SetupNotice) => void;
   readonly plan: (plan: ChangePlan) => void;
-  readonly progress: (message: string) => void;
+  readonly applying: () => void;
   readonly complete: (report: ApplicationReport) => void;
 }
 export interface SetupOptions {
@@ -73,47 +79,6 @@ export interface SetupOptions {
   readonly repository?: string;
   readonly sources?: SourceStore;
   readonly dependencies?: (target: TargetManager) => ApplicationDependencies;
-}
-export function loadSources(
-  configs: readonly SourceConfig[],
-  store: SourceStore,
-): Effect.Effect<LoadedPolicy, BundleError> {
-  return Effect.gen(function* () {
-    yield* validateSources(configs);
-    const policies: LoadedPolicy[] = [];
-    for (const config of configs.toSorted((a, b) => compare(a.repository, b.repository))) {
-      const source = yield* store.resolve(config.repository, config.commit);
-      policies.push(yield* loadPolicy(source.root, config.bundles, source));
-    }
-    return {
-      root: policies[0]?.root ?? "",
-      sources: policies.flatMap((policy) => policy.sources),
-      bundles: policies.flatMap((policy) => policy.bundles),
-    };
-  });
-}
-/** Previous pinned declarations identify cleanup, not historical output baselines. */
-export function prepareSetupPlan(options: {
-  readonly projectRoot: string;
-  readonly policy: LoadedPolicy;
-  readonly answers: unknown;
-  readonly target: TargetManager;
-  readonly previous: SavedIntent | undefined;
-  readonly sources: SourceStore;
-}): Effect.Effect<ChangePlan, BundleError | PlanError> {
-  return Effect.gen(function* () {
-    const resolved = yield* resolveInputs(options.policy, options.answers);
-    let previousBundles: LoadedPolicy["bundles"] = [];
-    if (options.previous !== undefined) {
-      const prior = yield* loadSources(options.previous.sources, options.sources);
-      previousBundles = (yield* resolveInputs(prior, qualifiedAnswers(options.previous.sources)))
-        .policy.bundles;
-    }
-    return yield* planProject(options.projectRoot, resolved, {
-      manager: options.target.manager,
-      previousBundles,
-    });
-  });
 }
 function changeSources(
   configs: readonly SourceConfig[],
@@ -139,7 +104,7 @@ function changeSources(
       if (configs.some((source) => source.repository === repository)) {
         return [...configs];
       }
-      const source = yield* store.resolve(repository);
+      const source = yield* resolvePolicySource(store, repository);
       return [
         ...configs,
         { repository: source.repository, commit: source.commit, bundles: [], answers: {} },
@@ -158,9 +123,9 @@ function changeSources(
       if (repository !== undefined && config.repository !== repository) {
         return Effect.succeed(config);
       }
-      return store
-        .resolve(config.repository)
-        .pipe(Effect.map((source) => ({ ...config, commit: source.commit })));
+      return resolvePolicySource(store, config.repository).pipe(
+        Effect.map((source) => ({ ...config, commit: source.commit })),
+      );
     });
   });
 }
@@ -171,7 +136,7 @@ function pickSource(
   repairOnly: boolean,
 ) {
   return Effect.gen(function* () {
-    const source = yield* store.resolve(config.repository, config.commit);
+    const source = yield* resolvePolicySource(store, config.repository, config.commit);
     const catalog = yield* discoverPolicy(source.root, source.repository);
     const visible = catalog.bundles.filter((bundle) => bundle.declaration.hidden !== true);
     const retired = config.bundles.filter((id) => !visible.some((bundle) => bundle.id === id));
@@ -179,21 +144,14 @@ function pickSource(
       return config;
     }
     if (retired.length > 0) {
-      ui.note(
-        `${config.repository}: saved selections are missing or dependency-only: ${retired.join(", ")}. Revise selections explicitly before proceeding.`,
-      );
+      ui.note({ kind: "retired-selections", repository: config.repository, ids: retired });
     }
     const bundles = yield* ui.choices(
       config.repository,
       visible,
       config.bundles.filter((id) => !retired.includes(id)),
     );
-    if (
-      retired.length > 0 &&
-      !(yield* ui.confirm(
-        `Replace retired explicit selections ${retired.join(", ")} with the displayed choices?`,
-      ))
-    ) {
+    if (retired.length > 0 && !(yield* ui.confirm({ kind: "replace-retired", ids: retired }))) {
       return undefined;
     }
     return { ...config, bundles };
@@ -240,7 +198,7 @@ function explainDependencies(policy: LoadedPolicy, ui: SetupPresentation) {
           other.declaration.requires?.includes(bundle.id) === true,
       )
       .map((other) => other.key);
-    ui.note(`Included dependency ${bundle.key}; required by ${requiredBy.join(", ")}`);
+    ui.note({ kind: "included-dependency", bundle: bundle.key, requiredBy });
   }
 }
 function collectAnswers(
@@ -289,7 +247,7 @@ export function setup(options: SetupOptions): Effect.Effect<
     if (!options.interactive) {
       return yield* new OperationError({
         detail:
-          "Interactive commands require a terminal. For headless usage, use options, plan, or apply.",
+          "Interactive commands require a terminal. For headless usage, use source inspect, plan, or apply.",
       });
     }
     const ui = options.presentation;
@@ -297,7 +255,7 @@ export function setup(options: SetupOptions): Effect.Effect<
     const previous = yield* loadPreviousIntent(options.projectRoot);
     const proposed = yield* changeSources(previous?.sources ?? [], options, store);
     if (proposed.length === 0 && options.command !== "remove") {
-      ui.note("No policy sources configured. Run: buttons add owner/repo");
+      ui.note({ kind: "no-sources" });
       return { status: "no-sources" as const };
     }
     const configs = yield* pickSources(proposed, options, store);
@@ -312,20 +270,16 @@ export function setup(options: SetupOptions): Effect.Effect<
       projectRoot: options.projectRoot,
       policy,
       answers,
-      target,
+      manager: target.manager,
       previous,
       sources: store,
     });
     const dependencies = (options.dependencies ?? createDependencyAdapter)(target);
     ui.plan(plan);
-    if (
-      !(yield* ui.confirm(
-        "Apply this plan, then run the package manager's install (including lifecycle scripts)?",
-      ))
-    ) {
+    if (!(yield* ui.confirm({ kind: "apply" }))) {
       return { status: "declined" as const };
     }
-    ui.progress("Applying approved configuration, then installing dependencies…");
+    ui.applying();
     const report = yield* applyPlan(plan, { approved: true, dependencies });
     ui.complete(report);
     return report;

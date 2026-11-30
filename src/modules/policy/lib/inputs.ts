@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { Effect, Schema } from "effect";
 import { applyEdits, modify, parse } from "jsonc-parser";
 
+import { safePath } from "../../../portable-path.ts";
 import { BundleError } from "./bundle-errors.ts";
-import { safePath, compare } from "./bundle-io.ts";
+import { compare } from "./bundle-io.ts";
 import type { BundleDeclaration, LoadedBundle, LoadedPolicy, NativeFile } from "./bundle-types.ts";
 import {
   Answers,

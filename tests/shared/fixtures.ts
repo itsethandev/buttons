@@ -5,7 +5,8 @@ import * as path from "node:path";
 import { Effect } from "effect";
 import type { TestContext } from "vitest";
 
-import { loadPolicy, type SourceStore, type SourceConfig } from "../../src/modules/policy/index.ts";
+import { loadPolicy, type SourceConfig } from "../../src/modules/policy/index.ts";
+import type { SourceStore } from "../../src/modules/sources/index.ts";
 import { json, objects } from "./assertions.ts";
 export const revision = { repository: "example/fork", commit: "a".repeat(40) };
 interface Fixture {

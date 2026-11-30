@@ -5,27 +5,25 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails, encodeJson, object, objects } from "../../../../tests/shared/assertions.ts";
+import { assertFails, encodeJson } from "../../../../tests/shared/assertions.ts";
 import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
-import { headless } from "../index.ts";
+import { applySavedPlan, inspectSource, savePlan } from "../index.ts";
 it.effect(
-  "options reports an exact source revision, visibility, dependencies and inputs without reading the target",
+  "source inspection reports the exact revision and bundle metadata without reading the target",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));
     yield* Effect.promise(() => f.add("extra", { name: "Extra", hidden: true }));
     yield* Effect.promise(() => fs.unlink(path.join(f.project, "package.json")));
     const before = yield* Effect.promise(() => snapshot(f.project));
-    const result = object(
-      (yield* headless(["options", "Example/Fork", "--json"], f.project, f.root, f.store)).result,
-    );
+    const result = yield* inspectSource("Example/Fork", f.store);
     assert.equal(result.repository, "example/fork");
     assert.equal(result.commit, revision.commit);
-    assert.equal(objects(result.bundles)[1]?.hidden, true);
+    assert.equal(result.bundles[1]?.hidden, true);
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
   }),
 );
 it.effect(
-  "headless plans are read-only, reject stale targets/runtime, and ignore policy and test edits in executable identity",
+  "saving a plan leaves the target unchanged, and applying rejects stale targets or executables",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));
     yield* Effect.promise(() =>
@@ -49,18 +47,16 @@ it.effect(
       ),
     );
     const before = yield* Effect.promise(() => snapshot(f.project));
-    const create = Effect.fnUntraced(function* (name: string) {
-      return object(
-        (yield* headless(
-          ["plan", "--config", config, "--out", path.join(f.root, name)],
-          f.project,
-          f.root,
-          f.store,
-        )).result,
-      );
-    });
+    const create = (name: string) =>
+      savePlan({
+        projectRoot: f.project,
+        packageRoot: f.root,
+        configFile: config,
+        out: path.join(f.root, name),
+        sources: f.store,
+      }).pipe(Effect.map(({ saved }) => saved));
     const first = yield* create("first.plan");
-    assert.deepEqual(object(first.plan).notes, [
+    assert.deepEqual(first.plan.notes, [
       { bundle: "example/fork:base", name: "Tools", message: "**Review** docs/guide.md." },
     ]);
     yield* Effect.promise(() => fs.writeFile(testFile, "// test edit"));
@@ -70,17 +66,14 @@ it.effect(
     yield* assertFails(create("first.plan"), /EEXIST/);
     yield* Effect.promise(() => fs.writeFile(runtime, "// new runtime"));
     yield* assertFails(
-      headless(["apply", path.join(f.root, "first.plan")], f.project, f.root, f.store),
+      applySavedPlan(path.join(f.root, "first.plan"), f.root),
       /Generator changed/,
     );
     yield* Effect.promise(() => fs.writeFile(runtime, "// runtime"));
     yield* Effect.promise(() =>
       fs.writeFile(path.join(f.project, "package.json"), '{"changed":true}'),
     );
-    yield* assertFails(
-      headless(["apply", path.join(f.root, "first.plan")], f.project, f.root, f.store),
-      /changed/i,
-    );
+    yield* assertFails(applySavedPlan(path.join(f.root, "first.plan"), f.root), /changed/i);
   }),
 );
 it.effect(
@@ -113,11 +106,16 @@ it.effect(
         fs.writeFile(config, encodeJson({ schemaVersion: 2, sources, packageManager: "npm" })),
       );
       yield* assertFails(
-        headless(["plan", "--config", config, "--out", out], f.project, f.root, f.store),
+        savePlan({
+          projectRoot: f.project,
+          packageRoot: f.root,
+          configFile: config,
+          out,
+          sources: f.store,
+        }),
         expression,
       );
     }
-    yield* assertFails(headless(["invalid"], f.project, f.root, f.store), /Usage/);
     yield* Effect.promise(() => assert.rejects(fs.stat(out), { code: "ENOENT" }));
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
   }),

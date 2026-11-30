@@ -1,15 +1,9 @@
-import { type Effect, Schema } from "effect";
+import type { Effect } from "effect";
 
+import type { OperationError } from "../../operation-error.ts";
 import type { FileState } from "../planning/plan.ts";
 
-export class OperationError extends Schema.TaggedError<
-  OperationError,
-  { readonly brand: unique symbol }
->()("OperationError", { detail: Schema.String }) {
-  override get message(): string {
-    return this.detail;
-  }
-}
+export { OperationError } from "../../operation-error.ts";
 
 /** Consequential filesystem seam. Failure must not be reported as success.
  * Saved-intent publication must leave complete old-or-new bytes, never truncated JSON. */

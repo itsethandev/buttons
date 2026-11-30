@@ -1,79 +1,158 @@
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as clack from "@clack/prompts";
-import { Effect, Schema } from "effect";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { Console, Effect, Layer, Option, Runtime, Schema, Stdio, Stream } from "effect";
+import { Argument, CliConfig, Command, Flag, GlobalFlag } from "effect/cli";
 
-import { headless } from "./modules/headless/index.ts";
-import { Cancelled, setup } from "./modules/setup/index.ts";
-import { createClackPresentation, showBundleNotes } from "./modules/terminal/index.ts";
+import manifest from "../package.json" with { type: "json" };
+import {
+  applySavedPlan,
+  Cancelled,
+  inspectSource,
+  savePlan,
+  setup,
+  type SetupOptions,
+} from "./modules/setup/index.ts";
+import {
+  showApplicationReport,
+  showDeclined,
+  showFailure,
+  showSavedPlan,
+  showSourceInspection,
+  withTerminalPresentation,
+} from "./modules/terminal/index.ts";
 
-const args = process.argv.slice(2);
-const command = args[0];
-const interactive = process.stdin.isTTY && process.stdout.isTTY;
-if (command === undefined || command === "add" || command === "update" || command === "remove") {
-  const valid =
-    command === undefined || command === "update" ? args.length <= 2 : args.length === 2;
-  if (!valid || args.some((arg) => arg.startsWith("-"))) {
-    console.error("Usage: buttons [add <owner/repo> | update [owner/repo] | remove <owner/repo>]");
-    process.exitCode = 1;
-  } else if (!interactive) {
-    console.error(
-      "Interactive commands require a terminal. For headless usage, use options, plan, or apply.",
+const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+const repositoryArgument = Argument.String("repository").pipe(
+  Argument.withDescription("GitHub policy source in owner/repo form"),
+);
+const jsonFlag = Flag.Boolean("json").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Emit a machine-readable JSON result"),
+);
+
+class ReportedFailure extends Schema.TaggedError<
+  ReportedFailure,
+  { readonly brand: unique symbol }
+>()("ReportedFailure", {
+  cause: Schema.Defect(),
+}) {
+  readonly [Runtime.errorReported] = false;
+}
+
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+const writeError = (message: string) =>
+  Stdio.Stdio.use((stdio) => Stream.run(Stream.make(`${message}\n`), stdio.stderr()));
+
+const runSetup = (change: Pick<SetupOptions, "command" | "repository"> = {}) =>
+  Effect.gen(function* () {
+    const stdio = yield* Stdio.Stdio;
+    const interactive = (yield* stdio.stdinIsTerminal) && (yield* stdio.stdoutIsTerminal);
+    const report = yield* withTerminalPresentation(interactive, (presentation) =>
+      setup({ ...change, interactive, projectRoot: process.cwd(), presentation }),
     );
-    process.exitCode = 1;
-  } else {
-    clack.intro("Buttons");
-    const ui = createClackPresentation();
-    await Effect.runPromise(
-      setup({
-        interactive,
-        projectRoot: process.cwd(),
-        presentation: ui.presentation,
-        ...(command === undefined ? {} : { command }),
-        ...(args[1] === undefined ? {} : { repository: args[1] }),
-      }).pipe(
-        Effect.match({
-          onFailure: (error) => {
-            ui.failure(error);
-            process.exitCode = Schema.is(Cancelled)(error) ? 130 : 1;
-          },
-          onSuccess: (report) => {
-            if (report.status === "declined") {
-              clack.cancel("Plan declined. No project writes or installation.");
-            } else if (report.status === "no-sources") {
-              clack.outro("Add a policy source to begin.");
-            }
-          },
-        }),
+    if (report.status === "declined") {
+      yield* showDeclined;
+    }
+  }).pipe(
+    Effect.catch((cause) =>
+      showFailure(cause).pipe(
+        Effect.andThen(
+          Schema.is(Cancelled)(cause) ? Effect.interrupt : new ReportedFailure({ cause }),
+        ),
       ),
-    );
-  }
-} else {
-  await Effect.runPromise(
-    headless(args, process.cwd(), fileURLToPath(new URL("../", import.meta.url))).pipe(
-      Effect.match({
-        onFailure: (error) => {
-          const { _tag: code } = error;
-          console.error(
-            args.includes("--json")
-              ? JSON.stringify({
-                  error: { code, message: error.message, details: error },
-                })
-              : error.message,
-          );
-          process.exitCode = 1;
-        },
-        onSuccess: (output) => {
-          console.log(
-            output.json
-              ? JSON.stringify(output.result)
-              : (output.text ?? JSON.stringify(output.result, null, 2)),
-          );
-          if (!output.json) {
-            showBundleNotes(output.notes ?? []);
-          }
-        },
-      }),
     ),
   );
+
+function presentResult<A, E extends { readonly _tag: string; readonly message: string }>(
+  operation: Effect.Effect<A, E>,
+  asJson: boolean,
+  show: (result: A) => void,
+  jsonValue: (result: A) => unknown = (result) => result,
+) {
+  return Effect.matchEffect(operation, {
+    onSuccess: (result) =>
+      asJson ? Console.log(encodeJson(jsonValue(result))) : Effect.sync(() => show(result)),
+    onFailure: (cause) =>
+      (asJson
+        ? writeError(
+            encodeJson({ error: { code: cause._tag, message: cause.message, details: cause } }),
+          )
+        : showFailure(cause)
+      ).pipe(Effect.andThen(new ReportedFailure({ cause }))),
+  });
 }
+
+const setupCommand = Command.make("setup", {}, () => runSetup()).pipe(
+  Command.withDescription("Edit saved bundle selections and review the resulting plan"),
+);
+const add = Command.make("add", { repository: repositoryArgument }, ({ repository }) =>
+  runSetup({ command: "add", repository }),
+).pipe(Command.withDescription("Choose bundles from a new policy source and review the plan"));
+const update = Command.make(
+  "update",
+  { repository: repositoryArgument.pipe(Argument.optional) },
+  ({ repository }) =>
+    runSetup({
+      command: "update",
+      ...(Option.isSome(repository) ? { repository: repository.value } : {}),
+    }),
+).pipe(Command.withDescription("Review updates to one source or all saved sources"));
+const remove = Command.make("remove", { repository: repositoryArgument }, ({ repository }) =>
+  runSetup({ command: "remove", repository }),
+).pipe(Command.withDescription("Review removing a source and its managed contributions"));
+const inspect = Command.make(
+  "inspect",
+  { repository: repositoryArgument, json: jsonFlag },
+  ({ repository, json }) => presentResult(inspectSource(repository), json, showSourceInspection),
+).pipe(
+  Command.withDescription("Show the resolved revision, bundles, and inputs without prompting"),
+);
+const source = Command.make("source").pipe(
+  Command.withDescription("Manage and inspect policy sources"),
+  Command.withSubcommands([add, update, remove, inspect]),
+);
+
+const plan = Command.make(
+  "plan",
+  {
+    config: Flag.String("config").pipe(Flag.withDescription("Path to the setup configuration")),
+    out: Flag.String("out").pipe(Flag.withDescription("Path to a new plan file")),
+    json: jsonFlag,
+  },
+  ({ config, out, json }) =>
+    presentResult(
+      savePlan({ projectRoot: process.cwd(), packageRoot, configFile: config, out }),
+      json,
+      showSavedPlan,
+      ({ saved }) => saved,
+    ),
+).pipe(Command.withDescription("Write a reviewable plan without changing project configuration"));
+
+const apply = Command.make(
+  "apply",
+  { planFile: Argument.String("plan-file"), json: jsonFlag },
+  ({ planFile, json }) =>
+    presentResult(applySavedPlan(resolve(planFile), packageRoot), json, showApplicationReport),
+).pipe(Command.withDescription("Apply the specified saved plan without prompting"));
+
+const buttons = Command.make("buttons").pipe(
+  Command.withDescription("Set up and maintain shared project conventions"),
+  Command.withSubcommands([setupCommand, source, plan, apply]),
+);
+
+Command.run(buttons, { version: manifest.version }).pipe(
+  Effect.provide(
+    Layer.merge(
+      NodeServices.layer,
+      CliConfig.layer({
+        // Only the interactive workflow commands should open prompts.
+        builtIns: GlobalFlag.BuiltIns.filter((flag) => flag !== GlobalFlag.Wizard),
+      }),
+    ),
+  ),
+  NodeRuntime.runMain,
+);

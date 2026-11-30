@@ -1,6 +1,6 @@
 {
   "name": "buttons",
-  "version": "0.1.0-beta.23",
+  "version": "0.1.0-beta.24",
   "private": true,
   "license": "MIT",
   "bin": {
@@ -22,24 +22,22 @@
     "buttons:lint": "(\neffect-tsgo oxlint --deny-warnings .\n\n)",
     "buttons:lint:deps": "(\ndepcruise .\n\n)",
     "buttons:lint:fix": "(\neffect-tsgo oxlint --fix --deny-warnings .\n\n)",
-    "buttons:postinstall": "(\nhusky\n\n)",
-    "check:ci": "bun run buttons:check:ci",
+    "check:ci": "(\nnode --run typecheck && node --run test\n\n) && bun run buttons:check:ci",
     "check:precommit": "bun run buttons:check:precommit",
     "fmt": "bun run buttons:fmt",
     "fmt:check": "bun run buttons:fmt:check",
     "lint": "bun run buttons:lint",
     "lint:deps": "bun run buttons:lint:deps",
     "lint:fix": "bun run buttons:lint:fix",
-    "postinstall": "bun run buttons:postinstall",
     "test": "vitest run",
-    "test:cli": "python3 tests/cli.pty.py",
-    "test:managers": "vitest run --config tests/vitest.integration.config.ts real-managers.integration.ts",
-    "test:package": "vitest run --config tests/vitest.integration.config.ts package.integration.ts",
-    "test:policy": "vitest run --config tests/vitest.integration.config.ts policy-compatibility.integration.ts",
+    "test:cli": "vitest run --config vitest.integration.config.ts cli.integration.ts",
+    "test:managers": "vitest run --config vitest.integration.config.ts real-managers.integration.ts",
+    "test:package": "vitest run --config vitest.integration.config.ts package.integration.ts",
     "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
     "@clack/prompts": "1.8.1",
+    "@effect/platform-node": "4.1.7",
     "effect": "4.1.7",
     "jsonc-parser": "3.3.1",
     "tsx": "4.23.15"
@@ -60,7 +58,7 @@
     "yarn": "1.22.22"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "packageManager": "bun@1.4.0"
 }

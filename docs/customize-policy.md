@@ -17,10 +17,10 @@ policy/
 Commit declarations and native UTF-8 files, then consume the repository:
 
 ```sh
-npx --yes 'ItsEthanDev/buttons' add YOUR-USERNAME/policies
+npx --yes 'ItsEthanDev/buttons' source add YOUR-USERNAME/policies
 ```
 
-Policy updates become available through the explicit `update` operation. Uncommitted edits and CLI upgrades do not change pinned policy content.
+Review new policy revisions with `source update`. Uncommitted edits and CLI upgrades do not change pinned policy content.
 
 ## Declare bundles and dependencies
 
@@ -59,9 +59,9 @@ Declare an optional `note` in `bundle.json` for follow-up guidance:
 }
 ```
 
-After successful application, the CLI displays each selected bundle's note in a box titled with its name, after the completion summary. Required bundles' notes are included. Notes repeat on successful reruns, even when no configuration changes; write them so they remain accurate after the suggested work is done. Failed or declined applications do not emit completion notes.
+After successful application, bundle notes follow the completion summary. In a terminal, each note appears in a box titled with its bundle name. Required bundles' notes are included. Notes repeat on successful reruns, even when no configuration changes; write them so they remain accurate after the suggested work is done. Failed or declined applications do not emit completion notes.
 
-Notes support newlines and `**bold emphasis**`, not general Markdown. The CLI controls title colors and strips terminal escape sequences for display. Without color, the boxes and text remain readable. Notes are informational text, not executable hooks. Saved plans capture them; JSON application results expose them as `notes` entries containing `bundle` (the source-qualified key), `name`, and the original `message` text.
+Notes are informational text, not executable hooks. Terminal output preserves newlines and supports `**bold emphasis**`, not general Markdown. The CLI strips terminal escape sequences from note content and omits emphasis markers in plain-text output. Saved plans capture the original notes; JSON application results expose them as `notes` entries containing `bundle` (the source-qualified key), `name`, and `message`.
 
 ## Declare file ownership
 

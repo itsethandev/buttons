@@ -3,6 +3,7 @@ import * as path from "node:path";
 
 import { Effect } from "effect";
 
+import type { SourceRevision } from "../../sources/index.ts";
 import type { BundleError } from "./bundle-errors.ts";
 import {
   compare,
@@ -22,7 +23,6 @@ import {
   type LoadedPolicy,
   type PolicyCatalog,
   type PolicySelections,
-  type SourceRevision,
 } from "./bundle-types.ts";
 import { checkDeclaration } from "./bundle-validation.ts";
 
