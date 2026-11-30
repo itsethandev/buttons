@@ -4,8 +4,8 @@
   "requires": ["base"],
   "files": [
     {
-      "source": "files/.github/workflows/its-checks.yml",
-      "target": ".github/workflows/its-checks.yml",
+      "source": "files/.github/workflows/buttons.yml",
+      "target": ".github/workflows/buttons.yml",
       "operation": "replace"
     }
   ]

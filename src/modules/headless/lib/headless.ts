@@ -204,7 +204,7 @@ export function headless(
         break;
     }
     return yield* fail(
-      "Usage: its-checks options <owner/repo> [--json] | plan --config <file> --out <new-file> [--json] | apply <plan-file> [--json]",
+      "Usage: buttons options <owner/repo> [--json] | plan --config <file> --out <new-file> [--json] | apply <plan-file> [--json]",
     );
   });
 }

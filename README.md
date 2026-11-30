@@ -1,6 +1,8 @@
-# its-checks
+# Buttons
 
-CLI that initializes and maintains project-selected code-quality tooling and conventions from GitHub policy repositories.
+**Pick the bundles that fit your project and fasten them together.**
+
+Buttons is a CLI that sets up and maintains your choice of linting, formatting, contributor guides, and other shared conventions from one or more GitHub repositories.
 
 ## Requirements
 
@@ -13,33 +15,33 @@ Application runs the project's normal package-manager `install`, including lifec
 From the target directory containing `package.json`, in a terminal:
 
 ```sh
-npx --yes 'ItsEthanDev/its-checks' add ItsEthanDev/its-checks
-npx --yes 'ItsEthanDev/its-checks' add another/policies
+npx --yes 'ItsEthanDev/buttons' add ItsEthanDev/buttons
+npx --yes 'ItsEthanDev/buttons' add another/policies
 ```
 
-The first repository reference selects the executable; the `add` argument selects a policy source. They need not be the same repository. GitHub-based executable distribution remains supported; npm publication and the rename are deferred.
+The first repository reference selects the executable; the `add` argument selects a policy source. They need not be the same repository.
 
 Choose bundles with Space and Enter. Sources contain ordinary bundles under `policy/`, with no mandatory baseline. Required bundles are included automatically and explained before application. Review the combined plan and approve it before any project changes or installation.
 
-Setup saves source identities, exact policy commits, explicit bundle selections, and non-secret answers in `.its-checks.json`. Commit this file for pinned reruns. Old selection files are unsupported; delete an old-format file and initialize afresh. Deleting state is not an uninstall and does not remove previously generated files.
+Setup saves source identities, exact policy commits, explicit bundle selections, and non-secret answers in `.buttons.json`. Commit this file for pinned reruns. Deleting it does not remove previously generated files or scripts.
 
 ## Rerun, update, or remove
 
 ```sh
 # Edit selections across saved sources, using saved policy commits.
-npx --yes 'ItsEthanDev/its-checks'
+npx --yes 'ItsEthanDev/buttons'
 
 # Review an update to one source or all sources.
-npx --yes 'ItsEthanDev/its-checks' update author/policies
-npx --yes 'ItsEthanDev/its-checks' update
+npx --yes 'ItsEthanDev/buttons' update author/policies
+npx --yes 'ItsEthanDev/buttons' update
 
 # Review removal of a source and its managed contributions.
-npx --yes 'ItsEthanDev/its-checks' remove author/policies
+npx --yes 'ItsEthanDev/buttons' remove author/policies
 ```
 
 Running without configured sources explains how to add one; it does not select a default policy. Updating the executable does not update saved policy commits. For an immutable executable revision, append `#<full-commit-sha>` to the executable repository reference.
 
-Sources are cached by repository and commit under `$XDG_CACHE_HOME/its-checks/policies` (default `~/.cache/its-checks/policies`). Pinned reruns use cached content or fetch that exact commit, never a newer substitute. Installation may still need network access.
+Sources are cached by repository and commit under `$XDG_CACHE_HOME/buttons/policies` (default `~/.cache/buttons/policies`). Pinned reruns use cached content or fetch that exact commit, never a newer substitute. Installation may still need network access.
 
 Policy declares ownership explicitly: seeded files and fields are created only if absent and left behind on removal; composed fields can be seeded or policy-managed; replacement files are managed in full and proposed for deletion on removal. Direct edits within managed content may be overwritten. Inspect the Git diff and restore exceptions as needed. No override file or edit tracking is required.
 
@@ -52,11 +54,11 @@ For unattended use, see [headless setup](docs/headless.md). For policy authoring
 Give your AI agent this prompt. Replace or extend the policy source repository if you use other policies.
 
 ```text
-Set up policies from ItsEthanDev/its-checks in this project.
+Set up policies from ItsEthanDev/buttons in this project.
 
 1. Read the upstream documentation:
-   https://github.com/ItsEthanDev/its-checks/blob/main/README.md
-   https://github.com/ItsEthanDev/its-checks/blob/main/docs/headless.md
+   https://github.com/ItsEthanDev/buttons/blob/main/README.md
+   https://github.com/ItsEthanDev/buttons/blob/main/docs/headless.md
 2. Discover the available bundles and required inputs for each policy source using the documented headless interface. Use the exact commit returned by discovery for each source.
 3. Inspect this project's code, dependencies, and existing configuration to determine which bundles apply. Ask me about anything you cannot determine.
 4. Explain the available automations and ask which ones I want. Ask for any required setup inputs you cannot infer. Do not supply secrets as answers.
@@ -70,7 +72,7 @@ Bun is the development package manager:
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
-node /absolute/path/to/its-checks/bin/its-checks.js add author/policies
+node /absolute/path/to/buttons/bin/buttons.js add author/policies
 ```
 
 No build is needed. `src/cli.ts` dispatches to six modules under `src/modules/`:

@@ -184,7 +184,7 @@ await test("deselection removes identifiable contributions, retains unrelated di
   const manifest = parseManifest(await fs.readFile(path.join(f.project, "package.json"), "utf8"));
   assert.equal(manifest.devDependencies.extra, undefined);
   assert.equal(manifest.devDependencies.oxlint, "1.0.0");
-  assert.doesNotMatch(defined(manifest.scripts["its-checks:check"]), /extra/);
+  assert.doesNotMatch(defined(manifest.scripts["buttons:check"]), /extra/);
 });
 await test("failed deselection retains retry identity until all cleanup finishes", async (t) => {
   const f = await setup(t);
@@ -250,9 +250,9 @@ await test("failed deselection retains retry identity until all cleanup finishes
   assert.equal(manifest.devDependencies.oxlint, "1.0.0");
   assert.equal(manifest.devDependencies.unrelated, "2");
   assert.equal(manifest.scripts.extra, "echo original");
-  assert.equal(manifest.scripts["its-checks:extra"], undefined);
+  assert.equal(manifest.scripts["buttons:extra"], undefined);
   assert.equal(manifest.scripts.unrelated, "echo keep");
-  assert.doesNotMatch(defined(manifest.scripts["its-checks:check"]), /extra/);
+  assert.doesNotMatch(defined(manifest.scripts["buttons:check"]), /extra/);
   assert.deepEqual((await run(loadPreviousIntent(f.project)))?.sources[0]?.bundles, ["base"]);
 });
 for (const failureAt of ["write", "publication"] as const) {

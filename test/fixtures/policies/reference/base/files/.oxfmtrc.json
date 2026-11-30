@@ -6,5 +6,5 @@
   "printWidth": 100,
   "sortImports": true,
   "sortPackageJson": false,
-  "ignorePatterns": [".its-checks.json", "dist/**", "coverage/**", ".husky/_/**"]
+  "ignorePatterns": [".buttons.json", "dist/**", "coverage/**", ".husky/_/**"]
 }

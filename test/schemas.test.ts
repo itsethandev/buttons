@@ -10,9 +10,9 @@ import { json } from "./shared/assertions.ts";
 
 await test("published schemas describe source-pinned state, headless manager selection, and uniform bundles", async () => {
   const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true });
-  const stateSchema = json(await fs.readFile("schemas/its-checks.schema.json", "utf8"));
-  ajv.addSchema(stateSchema, "its-checks.schema.json");
-  const state = ajv.getSchema("its-checks.schema.json");
+  const stateSchema = json(await fs.readFile("schemas/buttons.schema.json", "utf8"));
+  ajv.addSchema(stateSchema, "buttons.schema.json");
+  const state = ajv.getSchema("buttons.schema.json");
   assert.ok(state !== undefined);
   const intent = {
     schemaVersion: 2,

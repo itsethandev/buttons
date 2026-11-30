@@ -58,7 +58,7 @@ await test("fixed reference policy composes, applies, reruns, and cleans up with
       { approved: true, dependencies },
     ),
   );
-  await assert.rejects(fs.stat(path.join(root, ".github/workflows/its-checks.yml")), {
+  await assert.rejects(fs.stat(path.join(root, ".github/workflows/buttons.yml")), {
     code: "ENOENT",
   });
   await assert.rejects(fs.stat(path.join(root, ".husky/pre-commit")), { code: "ENOENT" });
@@ -125,7 +125,7 @@ await test("policy authors can add a bundle and edit native declarations without
   assert.match(
     defined(
       parseManifest(await fs.readFile(path.join(target, "package.json"), "utf8")).scripts[
-        "its-checks:check"
+        "buttons:check"
       ],
     ),
     /echo strict/,

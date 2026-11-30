@@ -1,2 +1,2 @@
-# its-checks: managed
+# buttons: managed
 node --run check

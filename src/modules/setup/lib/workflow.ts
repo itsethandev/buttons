@@ -297,7 +297,7 @@ export function setup(options: SetupOptions): Effect.Effect<
     const previous = yield* loadPreviousIntent(options.projectRoot);
     const proposed = yield* changeSources(previous?.sources ?? [], options, store);
     if (proposed.length === 0 && options.command !== "remove") {
-      ui.note("No policy sources configured. Run: its-checks add owner/repo");
+      ui.note("No policy sources configured. Run: buttons add owner/repo");
       return { status: "no-sources" as const };
     }
     const configs = yield* pickSources(proposed, options, store);

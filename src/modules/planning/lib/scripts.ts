@@ -8,7 +8,7 @@ import type { PackageManager } from "../plan.ts";
 import { orderedBundles } from "./composition.ts";
 import { PlanError } from "./plan-errors.ts";
 const managers: readonly PackageManager[] = ["npm", "pnpm", "yarn", "bun"];
-const prefix = "its-checks:";
+const prefix = "buttons:";
 type Contribution = { command: string; replacementSource?: string };
 // Loaded bundle script names are restricted to alphanumerics, colon, underscore and hyphen.
 const runner = (manager: PackageManager, helper: string) => `${manager} run ${helper}`;

@@ -29,7 +29,7 @@ const config = (bundles: readonly string[] = ["base"]): SourceConfig => ({
   answers: {},
 });
 export async function fixture(t: TestContext): Promise<Fixture> {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "its-checks-bundles-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "buttons-bundles-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const policy = path.join(root, "policy");
   const project = path.join(root, "project");

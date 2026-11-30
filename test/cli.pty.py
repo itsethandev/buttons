@@ -78,13 +78,13 @@ class CliChecks(unittest.TestCase):
         destination.write_text(value if isinstance(value, str) else json.dumps(value) + "\n")
 
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="its-checks-cli-")
+        self.temp = tempfile.TemporaryDirectory(prefix="buttons-cli-")
         self.root = Path(self.temp.name)
-        package_root = os.environ.get("ITS_CHECKS_PACKAGE_ROOT")
+        package_root = os.environ.get("BUTTONS_PACKAGE_ROOT")
         if package_root:
-            self.command = [str(Path(package_root) / "node_modules/.bin/its-checks")]
+            self.command = [str(Path(package_root) / "node_modules/.bin/buttons")]
         else:
-            self.command = ["node", str(REPO / "bin/its-checks.js")]
+            self.command = ["node", str(REPO / "bin/buttons.js")]
         source = self.root / "source"
         self.policy = source / "policy"
         self.write(self.policy / "base/bundle.json", {
@@ -143,7 +143,7 @@ class CliChecks(unittest.TestCase):
         self.assertIn("MIGRATION NOTE", output)
         self.assertLess(output.index("Completed:"), output.index("MIGRATION NOTE"))
         self.assertNotIn("**MIGRATION NOTE**", output)
-        state = json.loads((self.project / ".its-checks.json").read_text())
+        state = json.loads((self.project / ".buttons.json").read_text())
         self.assertEqual(state["sources"][0]["commit"], self.commit)
         self.assertEqual(state["sources"][0]["bundles"], ["base", "ci", "example"])
         self.assertEqual(state["sources"][0]["answers"], {"base": {"count": 2, "enabled": False}})
@@ -200,7 +200,7 @@ class CliChecks(unittest.TestCase):
         terminal.send("y\r")
         terminal.finish(0)
         self.assertFalse((self.project / ".github/workflows/quality.yml").exists())
-        self.assertEqual(json.loads((self.project / ".its-checks.json").read_text())["sources"][0]["commit"], updated)
+        self.assertEqual(json.loads((self.project / ".buttons.json").read_text())["sources"][0]["commit"], updated)
 
     def cli(self, *args):
         return subprocess.run(self.command + list(args), cwd=self.project, env=self.env, capture_output=True, text=True, timeout=30)

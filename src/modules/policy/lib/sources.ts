@@ -62,7 +62,7 @@ const githubTransport: SourceTransport = {
     return result.split(/\s/)[0] ?? "";
   },
   materialize: async (repository, commit, destination) => {
-    const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "its-checks-fetch-"));
+    const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "buttons-fetch-"));
     try {
       await git(["init", "--bare", "--template=", temporary]);
       const args = [`--git-dir=${temporary}`];
@@ -136,7 +136,7 @@ export function createSourceStore(
     options.cache ??
     path.join(
       process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"),
-      "its-checks",
+      "buttons",
       "policies",
     );
   const transport = options.transport ?? githubTransport;

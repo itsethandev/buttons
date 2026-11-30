@@ -13,8 +13,8 @@ function checkScripts(ctx: Context, declaration: BundleDeclaration) {
       yield* validate(
         ctx,
         `scripts.${name}`,
-        !name.startsWith("its-checks:") && /^[a-zA-Z0-9][a-zA-Z0-9:_-]*$/.test(name),
-        "Expected a script name outside the reserved its-checks: namespace",
+        !name.startsWith("buttons:") && /^[a-zA-Z0-9][a-zA-Z0-9:_-]*$/.test(name),
+        "Expected a script name outside the reserved buttons: namespace",
       );
       yield* validate(
         ctx,
@@ -148,7 +148,7 @@ function checkFile(ctx: Context, file: FileDeclaration) {
     yield* validate(
       ctx,
       "files.target",
-      !["package.json", ".its-checks.json"].includes(file.target.toLowerCase()),
+      !["package.json", ".buttons.json"].includes(file.target.toLowerCase()),
       "Package and saved-state files use dedicated contracts",
     );
     yield* validate(

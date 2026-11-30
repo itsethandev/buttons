@@ -17,9 +17,9 @@ await test(
   "packed source CLI ships its runtime assets and runs without Bun with production dependencies only",
   { timeout: 120_000 },
   async (t) => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), "its-checks-package-"));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), "buttons-package-"));
     t.after(() => fs.rm(root, { recursive: true, force: true }));
-    const archive = path.join(root, "its-checks.tgz");
+    const archive = path.join(root, "buttons.tgz");
     await exec("bun", ["pm", "pack", "--ignore-scripts", "--filename", archive, "--quiet"], {
       cwd: repo,
     });
@@ -29,9 +29,9 @@ await test(
     const binEntries = strings(manifest.bin);
     const engines = strings(manifest.engines);
     const scripts = strings(manifest.scripts ?? {});
-    assert.deepEqual(manifest.bin, { "its-checks": "bin/its-checks.js" });
+    assert.deepEqual(manifest.bin, { buttons: "bin/buttons.js" });
     assert.match(
-      await fs.readFile(path.join(packed, defined(binEntries["its-checks"])), "utf8"),
+      await fs.readFile(path.join(packed, defined(binEntries.buttons)), "utf8"),
       /^#!\/usr\/bin\/env node\n/,
     );
     assert.equal(engines.bun, undefined);
@@ -86,7 +86,7 @@ await test(
     await fs.mkdir(consumer);
     await fs.writeFile(
       path.join(consumer, "package.json"),
-      JSON.stringify({ private: true, dependencies: { "its-checks": "file:../its-checks.tgz" } }),
+      JSON.stringify({ private: true, dependencies: { buttons: "file:../buttons.tgz" } }),
     );
     // No package lifecycle scripts may run during the fixture installation. The CLI
     // suite runs offline npm installs with no fixture dependencies or lifecycle scripts.
@@ -107,14 +107,14 @@ await test(
     for (const dev of ["typescript", "yarn"]) {
       await assert.rejects(fs.stat(path.join(consumer, "node_modules", dev)), { code: "ENOENT" });
     }
-    const installed = await fs.realpath(path.join(consumer, "node_modules/its-checks"));
+    const installed = await fs.realpath(path.join(consumer, "node_modules/buttons"));
     assert.ok(
       installed.startsWith(consumer + path.sep),
       "installed CLI must not resolve into the checkout",
     );
     const result = await exec("python3", [path.join(repo, "test/cli.pty.py")], {
       cwd: consumer,
-      env: { ...env, ITS_CHECKS_PACKAGE_ROOT: consumer },
+      env: { ...env, BUTTONS_PACKAGE_ROOT: consumer },
       timeout: 60_000,
     });
     t.diagnostic(`${result.stdout.trim()}\n${result.stderr.trim()}`);
@@ -148,7 +148,7 @@ await test(
           "--ignore-scripts",
           `--package=git+file://${packed}#${commit.trim()}`,
           "--",
-          "its-checks",
+          "buttons",
         ],
         {
           cwd: gitConsumer,
