@@ -29,6 +29,19 @@
       "rules": {
         "max-lines-per-function": "off"
       }
+    },
+    {
+      "files": ["**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "**/__tests__/**"],
+      "plugins": ["vitest"],
+      "rules": {
+        "vitest/expect-expect": "off",
+        "vitest/no-disabled-tests": "off",
+        "vitest/no-focused-tests": "error",
+        "vitest/no-identical-title": "error",
+        "vitest/valid-describe-callback": "error",
+        "vitest/valid-expect": "error",
+        "vitest/warn-todo": "off"
+      }
     }
   ],
   "plugins": ["typescript", "unicorn", "oxc", "import", "effecttsgo"],
@@ -98,6 +111,12 @@
       "error",
       {
         "allowInParentheses": false
+      }
+    ],
+    "no-underscore-dangle": [
+      "error",
+      {
+        "allow": ["_tag", "_meta"]
       }
     ],
     "no-unused-vars": [
