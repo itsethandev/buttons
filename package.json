@@ -33,8 +33,8 @@
     "postinstall": "bun run buttons:postinstall",
     "test": "vitest run",
     "test:cli": "python3 tests/cli.pty.py",
-    "test:managers": "vitest run --config tests/vitest.integration.config.ts real-managers.integration.ts",
-    "test:package": "vitest run --config tests/vitest.integration.config.ts package.integration.ts",
+    "test:managers": "vitest run --config vitest.integration.config.ts real-managers.integration.ts",
+    "test:package": "vitest run --config vitest.integration.config.ts package.integration.ts",
     "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
