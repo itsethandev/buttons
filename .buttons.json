@@ -3,12 +3,13 @@
   "sources": [
     {
       "repository": "itsethandev/buttons",
-      "commit": "29cd18991781564d52908627f645679d8c04aad5",
+      "commit": "cde1fa09d4bbeead4c2eb02c5cc2ee149135774d",
       "bundles": [
         "dependency-cruiser",
         "effect",
         "husky",
-        "typescript"
+        "typescript",
+        "vitest"
       ],
       "answers": {}
     }
