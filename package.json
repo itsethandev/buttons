@@ -22,7 +22,7 @@
     "buttons:lint": "(\neffect-tsgo oxlint --deny-warnings .\n\n)",
     "buttons:lint:deps": "(\ndepcruise .\n\n)",
     "buttons:lint:fix": "(\neffect-tsgo oxlint --fix --deny-warnings .\n\n)",
-    "check:ci": "bun run buttons:check:ci",
+    "check:ci": "(\nnode --run typecheck && node --run test\n\n) && bun run buttons:check:ci",
     "check:precommit": "bun run buttons:check:precommit",
     "fmt": "bun run buttons:fmt",
     "fmt:check": "bun run buttons:fmt:check",
