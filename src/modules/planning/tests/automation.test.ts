@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails } from "../../../../test/shared/assertions.ts";
-import { fixture } from "../../../../test/shared/fixtures.ts";
+import { assertFails } from "../../../../tests/shared/assertions.ts";
+import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { resolveInputs } from "../../policy/index.ts";
 import { planProject } from "../index.ts";
 for (const operation of ["seed", "replace"] as const) {

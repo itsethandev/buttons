@@ -26,7 +26,7 @@ const run = Effect.runPromise;
 const exec = promisify(execFile);
 // Fixed toolchain reference, independent of editable policy/.
 // Keep these pins and native files test-owned; do not refresh them from live policy.
-const referencePolicy = path.resolve("test/fixtures/policies/reference");
+const referencePolicy = path.resolve("tests/fixtures/policies/reference");
 const empty = ["base"];
 const all = ["base", "tailwind", "husky", "github-actions"];
 const answers = {
@@ -117,7 +117,7 @@ test(
     const formatter = { ...json(await fs.readFile(formatterPolicy, "utf8")) };
     formatter.sortPackageJson = true;
     await fs.writeFile(formatterPolicy, `${JSON.stringify(formatter, null, 2)}\n`);
-    await fs.cp(path.resolve("test/fixtures/projects/typescript"), project, { recursive: true });
+    await fs.cp(path.resolve("tests/fixtures/projects/typescript"), project, { recursive: true });
     // Inspectable original lifecycle: append a local sentinel; preserved ahead of Husky.
     const pkg = { ...json(await fs.readFile(path.join(project, "package.json"), "utf8")) };
     pkg.scripts = {
@@ -222,7 +222,7 @@ test(
       assert.equal(await fs.readFile(path.join(project, "package.json"), "utf8"), formatted);
       await good("npm", ["run", "format"]);
     }
-    await fs.cp(path.resolve("test/fixtures/projects/tailwind/src"), path.join(project, "src"), {
+    await fs.cp(path.resolve("tests/fixtures/projects/tailwind/src"), path.join(project, "src"), {
       recursive: true,
     });
     await fs.writeFile(

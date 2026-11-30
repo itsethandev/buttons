@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { Effect, Schema } from "effect";
 import { test } from "vitest";
 
-import { json, object, manifest as parseManifest } from "../../../../test/shared/assertions.ts";
+import { json, object, manifest as parseManifest } from "../../../../tests/shared/assertions.ts";
 import { planProject, type ChangePlan, type PackageManager } from "../../planning/index.ts";
 import {
   loadPolicy,

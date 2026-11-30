@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails } from "../../../../test/shared/assertions.ts";
-import { fixture, revision, snapshot } from "../../../../test/shared/fixtures.ts";
+import { assertFails } from "../../../../tests/shared/assertions.ts";
+import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
 import { discoverPolicy, decodeSavedIntent } from "../index.ts";
 for (const [label, options] of [
   ["unknown file settings", { arrays: { "/values": "append-unique" } }],

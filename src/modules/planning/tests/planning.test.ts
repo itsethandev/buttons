@@ -5,9 +5,9 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails, json } from "../../../../test/shared/assertions.ts";
-import { manifest, defined } from "../../../../test/shared/assertions.ts";
-import { fixture, revision, snapshot } from "../../../../test/shared/fixtures.ts";
+import { assertFails, json } from "../../../../tests/shared/assertions.ts";
+import { manifest, defined } from "../../../../tests/shared/assertions.ts";
+import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
 import { applyPlan } from "../../application/index.ts";
 import { loadPolicy, resolveInputs, type LoadedPolicy } from "../../policy/index.ts";
 import { planProject, type ChangePlan } from "../index.ts";

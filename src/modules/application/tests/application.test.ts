@@ -11,8 +11,8 @@ import {
   json,
   objects,
   manifest as parseManifest,
-} from "../../../../test/shared/assertions.ts";
-import { snapshot } from "../../../../test/shared/fixtures.ts";
+} from "../../../../tests/shared/assertions.ts";
+import { snapshot } from "../../../../tests/shared/fixtures.ts";
 import {
   loadPreviousIntent,
   selectionFilename,

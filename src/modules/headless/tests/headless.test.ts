@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails, encodeJson, object, objects } from "../../../../test/shared/assertions.ts";
-import { fixture, revision, snapshot } from "../../../../test/shared/fixtures.ts";
+import { assertFails, encodeJson, object, objects } from "../../../../tests/shared/assertions.ts";
+import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
 import { headless } from "../index.ts";
 it.effect(
   "options reports an exact source revision, visibility, dependencies and inputs without reading the target",

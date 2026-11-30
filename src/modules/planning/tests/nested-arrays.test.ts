@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails } from "../../../../test/shared/assertions.ts";
-import { fixture } from "../../../../test/shared/fixtures.ts";
+import { assertFails } from "../../../../tests/shared/assertions.ts";
+import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { contribute, output, writeTarget } from "./composition-fixtures.ts";
 
 it.effect(

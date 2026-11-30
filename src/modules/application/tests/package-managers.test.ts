@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 
-import { defined, manifest as parseManifest } from "../../../../test/shared/assertions.ts";
-import { fixture } from "../../../../test/shared/fixtures.ts";
+import { defined, manifest as parseManifest } from "../../../../tests/shared/assertions.ts";
+import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { planProject, type PackageManager } from "../../planning/index.ts";
 import { resolveInputs } from "../../policy/index.ts";
 import {

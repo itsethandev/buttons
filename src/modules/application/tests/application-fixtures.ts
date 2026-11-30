@@ -3,9 +3,9 @@ import * as path from "node:path";
 
 import { Effect } from "effect";
 
-import { objects } from "../../../../test/shared/assertions.ts";
-import { json } from "../../../../test/shared/assertions.ts";
-import { fixture, snapshot } from "../../../../test/shared/fixtures.ts";
+import { objects } from "../../../../tests/shared/assertions.ts";
+import { json } from "../../../../tests/shared/assertions.ts";
+import { fixture, snapshot } from "../../../../tests/shared/fixtures.ts";
 import {
   planProject,
   type ChangePlan,

@@ -12,8 +12,8 @@ import {
   json,
   object,
   objects,
-} from "../../../../test/shared/assertions.ts";
-import { fixture } from "../../../../test/shared/fixtures.ts";
+} from "../../../../tests/shared/assertions.ts";
+import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { resolveInputs, loadPolicy } from "../../policy/index.ts";
 import { planProject } from "../index.ts";
 async function setup(t: Parameters<typeof fixture>[0], a: object, b: object, fields?: object) {

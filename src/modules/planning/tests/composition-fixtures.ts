@@ -4,8 +4,8 @@ import * as path from "node:path";
 
 import { Effect } from "effect";
 
-import { encodeJson, json } from "../../../../test/shared/assertions.ts";
-import type { fixture } from "../../../../test/shared/fixtures.ts";
+import { encodeJson, json } from "../../../../tests/shared/assertions.ts";
+import type { fixture } from "../../../../tests/shared/fixtures.ts";
 import { resolveInputs, type BundleError, type LoadedBundle } from "../../policy/index.ts";
 import { planProject, type PlanError } from "../index.ts";
 

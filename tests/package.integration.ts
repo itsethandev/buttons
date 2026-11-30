@@ -113,7 +113,7 @@ test(
       installed.startsWith(consumer + path.sep),
       "installed CLI must not resolve into the checkout",
     );
-    const result = await exec("python3", [path.join(repo, "test/cli.pty.py")], {
+    const result = await exec("python3", [path.join(repo, "tests/cli.pty.py")], {
       cwd: consumer,
       env: { ...env, BUTTONS_PACKAGE_ROOT: consumer },
       timeout: 60_000,

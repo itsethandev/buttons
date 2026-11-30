@@ -26,10 +26,10 @@
     "lint": "bun run buttons:lint",
     "lint:fix": "bun run buttons:lint:fix",
     "test": "vitest run",
-    "test:cli": "python3 test/cli.pty.py",
-    "test:managers": "vitest run --config test/vitest.integration.config.ts real-managers.integration.ts",
-    "test:package": "vitest run --config test/vitest.integration.config.ts package.integration.ts",
-    "test:policy": "vitest run --config test/vitest.integration.config.ts policy-compatibility.integration.ts",
+    "test:cli": "python3 tests/cli.pty.py",
+    "test:managers": "vitest run --config tests/vitest.integration.config.ts real-managers.integration.ts",
+    "test:package": "vitest run --config tests/vitest.integration.config.ts package.integration.ts",
+    "test:policy": "vitest run --config tests/vitest.integration.config.ts policy-compatibility.integration.ts",
     "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {

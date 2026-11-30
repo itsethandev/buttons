@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 
-import { defined, encodeJson, json, objects } from "../../../../test/shared/assertions.ts";
-import { snapshot } from "../../../../test/shared/fixtures.ts";
+import { defined, encodeJson, json, objects } from "../../../../tests/shared/assertions.ts";
+import { snapshot } from "../../../../tests/shared/fixtures.ts";
 import { loadPreviousIntent, selectionFilename } from "../../policy/index.ts";
 import { nodeApplicationFileSystem } from "../adapters.ts";
 import { applyPlan, ApplicationError, OperationError } from "../index.ts";

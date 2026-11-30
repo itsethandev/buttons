@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { json, object } from "../../../../test/shared/assertions.ts";
+import { json, object } from "../../../../tests/shared/assertions.ts";
 import { planProject } from "../../planning/index.ts";
 import { resolveInputs, loadPreviousIntent, selectionFilename } from "../../policy/index.ts";
 import { applyPlan, OperationError, type ApplicationDependencies } from "../index.ts";

@@ -10,8 +10,8 @@ import {
   defined,
   json,
   manifest as parseManifest,
-} from "../../../../test/shared/assertions.ts";
-import { fixture, snapshot } from "../../../../test/shared/fixtures.ts";
+} from "../../../../tests/shared/assertions.ts";
+import { fixture, snapshot } from "../../../../tests/shared/fixtures.ts";
 import { loadPolicy, resolveInputs, type PolicySelections } from "../../policy/index.ts";
 import { planProject, type ChangePlan, type PlanOptions, type PackageManager } from "../index.ts";
 import { createScriptRunner } from "./script-runner.ts";

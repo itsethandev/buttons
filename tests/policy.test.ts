@@ -18,7 +18,7 @@ import {
   manifest as parseManifest,
 } from "./shared/assertions.ts";
 import { revision } from "./shared/fixtures.ts";
-const reference = path.resolve("test/fixtures/policies/reference");
+const reference = path.resolve("tests/fixtures/policies/reference");
 const all = ["base", "tailwind", "husky", "github-actions"];
 const answers = {
   "example/fork:tailwind": {

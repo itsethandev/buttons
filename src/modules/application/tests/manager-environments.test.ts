@@ -5,8 +5,8 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { encodeJson } from "../../../../test/shared/assertions.ts";
-import { fixture } from "../../../../test/shared/fixtures.ts";
+import { encodeJson } from "../../../../tests/shared/assertions.ts";
+import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { planProject, type PackageManager } from "../../planning/index.ts";
 import { resolveInputs } from "../../policy/index.ts";
 import { applyPlan, createDependencyAdapter, resolveTargetManager } from "../index.ts";

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { object } from "../../../../test/shared/assertions.ts";
-import { fixture, revision } from "../../../../test/shared/fixtures.ts";
+import { object } from "../../../../tests/shared/assertions.ts";
+import { fixture, revision } from "../../../../tests/shared/fixtures.ts";
 import {
   discoverPolicy,
   enumerateInputs,
