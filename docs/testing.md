@@ -6,9 +6,11 @@ Write test names and assertions as requirements. Exercise code paths through int
 
 Prune tests that only lock down implementation details. If they protect a real requirement, move that coverage to a better interface seam. Refactoring behind an unchanged interface should not require rewriting tests.
 
-Place module-owned tests and helpers in `src/modules/<name>/tests/`. Test through public module-root entry points, not `lib/`, and do not import another module's test helpers. Keep shared test-owned fixtures in `test/shared/`. Whole-CLI, cross-module acceptance, and packaging checks remain under `test/`.
+Place module-owned tests and helpers in `src/modules/<name>/tests/`. Test through public module-root entry points, not `lib/`, and do not import another module's test helpers. Keep shared test-owned fixtures in `tests/shared/`. Place whole-CLI, cross-module acceptance, and packaging checks under `tests/`.
 
-`bun run test` discovers colocated `*.test.ts` files and repository-level acceptance tests. Slower `*.integration.ts` suites run through the explicit commands below. Module tests and fixtures must not ship in the installed package or affect saved-plan generator identity.
+`bun run test` runs Vitest on Node and discovers colocated `*.test.ts` files and repository-level acceptance tests. Slower `*.integration.ts` suites run through the explicit commands below. Module tests and fixtures must not ship in the installed package or affect saved-plan generator identity.
+
+Use plain Vitest for pure assertions and process-level tests. Use [`it.effect` from `@effect/vitest`](https://effect.website/docs/v4/api/vitest) to run Effect test bodies with a per-test scope and test services. Use `it.live` only when an Effect test needs live services, and share layers only when tests can safely share their state.
 
 ## Keep policy independent
 
@@ -20,7 +22,7 @@ Tool compatibility tests may execute fixed reference configurations. Packaging t
 
 ## Run checks
 
-Run the relevant checks with Bun:
+Run the relevant checks with Bun. Vitest also requires Node.js 22.12+ on the 22 release line, Node.js 24, or Node.js 26+. This requirement applies to tests, not to the installed CLI.
 
 | Command                 | Coverage                                                |
 | ----------------------- | ------------------------------------------------------- |

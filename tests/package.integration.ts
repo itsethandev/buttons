@@ -3,8 +3,9 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { test } from "node:test";
 import { promisify } from "node:util";
+
+import { test } from "vitest";
 
 import { defined, json, strings } from "./shared/assertions.ts";
 
@@ -13,12 +14,12 @@ const repo = path.resolve(import.meta.dirname, "..");
 
 /** Packaging checks content, not editable policy opinions. Behavioral checks replace
  * shipped policy with fixed test-owned files in each isolated CLI fixture. */
-await test(
+test(
   "packed source CLI ships its runtime assets and runs without Bun with production dependencies only",
   { timeout: 120_000 },
-  async (t) => {
+  async ({ onTestFinished }) => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "buttons-package-"));
-    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    onTestFinished(() => fs.rm(root, { recursive: true, force: true }));
     const archive = path.join(root, "buttons.tgz");
     await exec("bun", ["pm", "pack", "--ignore-scripts", "--filename", archive, "--quiet"], {
       cwd: repo,
@@ -112,12 +113,12 @@ await test(
       installed.startsWith(consumer + path.sep),
       "installed CLI must not resolve into the checkout",
     );
-    const result = await exec("python3", [path.join(repo, "test/cli.pty.py")], {
+    const result = await exec("python3", [path.join(repo, "tests/cli.pty.py")], {
       cwd: consumer,
       env: { ...env, BUTTONS_PACKAGE_ROOT: consumer },
       timeout: 60_000,
     });
-    t.diagnostic(`${result.stdout.trim()}\n${result.stderr.trim()}`);
+    console.info(`${result.stdout.trim()}\n${result.stderr.trim()}`);
 
     // Exercise npx's Git consumption path using a local fork, without publishing.
     for (const args of [

@@ -1,16 +1,11 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { TestContext } from "node:test";
 
 import { Effect } from "effect";
+import type { TestContext } from "vitest";
 
-import {
-  loadPolicy,
-  type LoadedPolicy,
-  type SourceStore,
-  type SourceConfig,
-} from "../../src/modules/policy/index.ts";
+import { loadPolicy, type SourceStore, type SourceConfig } from "../../src/modules/policy/index.ts";
 import { json, objects } from "./assertions.ts";
 export const revision = { repository: "example/fork", commit: "a".repeat(40) };
 interface Fixture {
@@ -21,16 +16,18 @@ interface Fixture {
   readonly add: (id: string, declaration?: object) => Promise<void>;
   readonly store: SourceStore;
   readonly config: (bundles?: readonly string[]) => SourceConfig;
-  readonly load: (bundles?: readonly string[]) => Promise<LoadedPolicy>;
+  readonly load: (bundles?: readonly string[]) => ReturnType<typeof loadPolicy>;
 }
 const config = (bundles: readonly string[] = ["base"]): SourceConfig => ({
   ...revision,
   bundles,
   answers: {},
 });
-export async function fixture(t: TestContext): Promise<Fixture> {
+export async function fixture({
+  onTestFinished,
+}: Pick<TestContext, "onTestFinished">): Promise<Fixture> {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "buttons-bundles-"));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  onTestFinished(() => fs.rm(root, { recursive: true, force: true }));
   const policy = path.join(root, "policy");
   const project = path.join(root, "project");
   await fs.mkdir(policy);
@@ -102,8 +99,7 @@ export async function fixture(t: TestContext): Promise<Fixture> {
         root: policy,
       }),
   };
-  const load = (bundles: readonly string[] = ["base"]) =>
-    Effect.runPromise(loadPolicy(policy, bundles, revision));
+  const load = (bundles: readonly string[] = ["base"]) => loadPolicy(policy, bundles, revision);
   return { root, policy, project, write, add, store, config, load };
 }
 export async function snapshot(directory: string): Promise<Record<string, string>> {

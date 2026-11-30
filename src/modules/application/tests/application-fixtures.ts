@@ -3,12 +3,22 @@ import * as path from "node:path";
 
 import { Effect } from "effect";
 
-import { objects } from "../../../../test/shared/assertions.ts";
-import { json } from "../../../../test/shared/assertions.ts";
-import { fixture, snapshot } from "../../../../test/shared/fixtures.ts";
-import { planProject, type PlanOptions, type ChangePlan } from "../../planning/index.ts";
-import { loadPolicy, resolveInputs, type PolicySelections } from "../../policy/index.ts";
-import type { applyPlan, ApplicationDependencies, ApplicationError } from "../index.ts";
+import { objects } from "../../../../tests/shared/assertions.ts";
+import { json } from "../../../../tests/shared/assertions.ts";
+import { fixture, snapshot } from "../../../../tests/shared/fixtures.ts";
+import {
+  planProject,
+  type ChangePlan,
+  type PlanError,
+  type PlanOptions,
+} from "../../planning/index.ts";
+import { resolveInputs, type BundleError, type PolicySelections } from "../../policy/index.ts";
+import type {
+  applyPlan,
+  ApplicationDependencies,
+  ApplicationError,
+  ApplicationReport,
+} from "../index.ts";
 /** Successful installation adapter without subprocess effects. */
 export const noInstall: ApplicationDependencies = {
   install: () => Effect.void,
@@ -16,7 +26,10 @@ export const noInstall: ApplicationDependencies = {
 const empty: PolicySelections = ["base"];
 export async function setup(t: Parameters<typeof fixture>[0]): Promise<
   Awaited<ReturnType<typeof fixture>> & {
-    plan: (selections?: PolicySelections, options?: Partial<PlanOptions>) => Promise<ChangePlan>;
+    plan: (
+      selections?: PolicySelections,
+      options?: Partial<PlanOptions>,
+    ) => Effect.Effect<ChangePlan, BundleError | PlanError>;
     put: (relative: string, content: string | object) => Promise<void>;
   }
 > {
@@ -29,22 +42,17 @@ export async function setup(t: Parameters<typeof fixture>[0]): Promise<
     files.push({ ...file, operation: "replace" });
   }
   await fs.writeFile(declarationFile, JSON.stringify({ ...declaration, files }));
-  const resolve = async (selections = empty) =>
-    await Effect.runPromise(
-      resolveInputs(
-        await Effect.runPromise(
-          loadPolicy(f.policy, selections, { repository: "example/fork", commit: "a".repeat(40) }),
-        ),
-        {},
-      ),
-    );
-  const plan = async (selections = empty, options: Partial<PlanOptions> = {}) =>
-    await Effect.runPromise(
-      planProject(f.project, await resolve(selections), {
-        manager: "npm",
-        ...options,
-      }),
-    );
+  const plan = Effect.fnUntraced(function* (
+    selections: PolicySelections = empty,
+    options: Partial<PlanOptions> = {},
+  ) {
+    const loaded = yield* f.load(selections);
+    const resolved = yield* resolveInputs(loaded, {});
+    return yield* planProject(f.project, resolved, {
+      manager: "npm",
+      ...options,
+    });
+  });
   const put = async (relative: string, content: string | object) => {
     const destination = path.join(f.project, relative);
     await fs.mkdir(path.dirname(destination), { recursive: true });
@@ -55,17 +63,10 @@ export async function setup(t: Parameters<typeof fixture>[0]): Promise<
   };
   return { ...f, plan, put };
 }
-export async function failure(effect: ReturnType<typeof applyPlan>): Promise<ApplicationError> {
-  return await Effect.runPromise(
-    effect.pipe(
-      Effect.match({
-        onFailure: (error) => error,
-        onSuccess: () => {
-          throw Error("Expected application failure");
-        },
-      }),
-    ),
-  );
+export function failure(
+  effect: ReturnType<typeof applyPlan>,
+): Effect.Effect<ApplicationError, ApplicationReport> {
+  return Effect.flip(effect);
 }
 export async function mtimes(project: string): Promise<Record<string, bigint>> {
   const entries = await snapshot(project);
