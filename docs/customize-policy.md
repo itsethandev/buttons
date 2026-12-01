@@ -22,6 +22,14 @@ npx --yes 'ItsEthanDev/buttons' source add YOUR-USERNAME/policies
 
 Review new policy revisions with `source update`. Uncommitted edits and CLI upgrades do not change pinned policy content.
 
+## Validate local changes
+
+Run `buttons validate` from the policy repository root, or pass that root as `buttons validate path/to/repository`. Use the same command in a package script, pre-commit hook, or CI job.
+
+Buttons checks `policy/`, including every hidden bundle and uncommitted edit. A missing `policy/` directory, no bundles, or any invalid bundle produces a nonzero exit status and diagnostics on stderr. Success exits `0`.
+
+Validation does not fetch policy, write files, or run scripts. It checks whether Buttons can read the bundles, not whether a bundle selection works for a particular project.
+
 ## Declare bundles and dependencies
 
 The [bundle schema](../schemas/bundle.schema.json) describes declaration fields. Each directory name is a stable lowercase hyphenated bundle ID. `name` and `description` are required display metadata. A directory rename changes identity. There is no root manifest or privileged baseline/category.

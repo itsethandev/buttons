@@ -7,6 +7,7 @@ import { Console, Effect, Layer, Option, Runtime, Schema, Stdio, Stream } from "
 import { Argument, CliConfig, Command, Flag, GlobalFlag } from "effect/cli";
 
 import manifest from "../package.json" with { type: "json" };
+import { validatePolicy } from "./modules/policy/index.ts";
 import {
   applySavedPlan,
   Cancelled,
@@ -139,9 +140,34 @@ const apply = Command.make(
     presentResult(applySavedPlan(resolve(planFile), packageRoot), json, showApplicationReport),
 ).pipe(Command.withDescription("Apply the specified saved plan without prompting"));
 
+const validate = Command.make(
+  "validate",
+  {
+    directory: Argument.String("directory").pipe(
+      Argument.withDescription("Local policy repository root (defaults to the current directory)"),
+      Argument.optional,
+    ),
+  },
+  ({ directory }) =>
+    validatePolicy(
+      resolve(
+        Option.getOrElse(directory, () => "."),
+        "policy",
+      ),
+    ).pipe(
+      Effect.flatMap((diagnostics) =>
+        diagnostics.length === 0
+          ? Effect.void
+          : writeError(diagnostics.map((diagnostic) => diagnostic.message).join("\n")).pipe(
+              Effect.andThen(new ReportedFailure({ cause: diagnostics })),
+            ),
+      ),
+    ),
+).pipe(Command.withDescription("Check every local policy bundle without fetching or applying it"));
+
 const buttons = Command.make("buttons").pipe(
   Command.withDescription("Set up and maintain shared project conventions"),
-  Command.withSubcommands([setupCommand, source, plan, apply]),
+  Command.withSubcommands([setupCommand, source, plan, apply, validate]),
 );
 
 Command.run(buttons, { version: manifest.version }).pipe(

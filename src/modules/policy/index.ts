@@ -1,4 +1,4 @@
-export { discoverPolicy, loadPolicy } from "./lib/bundle-loading.ts";
+export { discoverPolicy, loadPolicy, validatePolicy } from "./lib/bundle-loading.ts";
 export { BundleError } from "./lib/bundle-errors.ts";
 export {
   enumerateInputs,
