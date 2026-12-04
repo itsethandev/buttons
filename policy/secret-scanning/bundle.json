@@ -1,0 +1,9 @@
+{
+  "name": "Secret scanning",
+  "description": "Scan staged Git changes for likely secrets with Gitleaks; redact findings and fail the pre-commit check on a match",
+  "note": "Install Gitleaks on PATH (https://github.com/gitleaks/gitleaks/releases) before running check:secrets. Select the Husky bundle to run this check automatically before commits.",
+  "scripts": {
+    "check:secrets": "gitleaks git --pre-commit --staged --redact --verbose",
+    "check:precommit": "node --run check:secrets"
+  }
+}
