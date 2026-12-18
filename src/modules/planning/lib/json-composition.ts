@@ -1,31 +1,17 @@
-import { canonical, isArray, isObject, type JsonObject } from "../../policy/documents.ts";
+import {
+  canonical,
+  pointerKeys,
+  fieldAt,
+  isArray,
+  isObject,
+  type JsonObject,
+} from "../../policy/documents.ts";
 import type { JsonValue, NativeFile, Ownership } from "../../policy/index.ts";
 import { conflict } from "./plan-errors.ts";
 import { append, withdraw, type MergeContext } from "./sequences.ts";
 
 const pointer = (parent: string, key: string) =>
   `${parent}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
-const pointerKeys = (at: string) =>
-  at
-    .slice(1)
-    .split("/")
-    .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
-export function fieldAt(value: JsonValue, at: string): JsonValue | undefined {
-  let result = value;
-  for (const key of pointerKeys(at)) {
-    let next: JsonValue | undefined;
-    if (isObject(result) && Object.hasOwn(result, key)) {
-      next = result[key];
-    } else if (isArray(result) && /^(0|[1-9][0-9]*)$/.test(key)) {
-      next = result[Number(key)];
-    }
-    if (next === undefined) {
-      return undefined;
-    }
-    result = next;
-  }
-  return result;
-}
 export function field(value: JsonValue, at: string, source: string): JsonValue {
   const result = fieldAt(value, at);
   if (result === undefined) {

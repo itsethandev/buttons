@@ -239,3 +239,72 @@ it.effect("discovery and unselected bundles do not read input destination conten
     yield* Effect.flip(f.load(["extra"]));
   }),
 );
+
+it.effect("headless answers require exactly the active inputs and safe resolved paths", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    const when = { input: "enabled", equals: true };
+    yield* Effect.promise(async () => {
+      await f.write("base/files/settings.json", { tools: "@@base:tools@@" });
+      await f.add("base", {
+        inputs: [
+          { id: "enabled", type: "boolean", prompt: "Enable" },
+          { id: "tools", type: "multiselect", options: ["a", "b"], prompt: "Tools", when },
+          { id: "target", type: "path", prompt: "Target", when },
+        ],
+        files: [
+          {
+            source: "files/settings.json",
+            target: "@@base:target@@",
+            operation: "compose",
+            format: "json",
+            when,
+          },
+        ],
+      });
+    });
+    const loaded = yield* f.load();
+    const resolve = (answers: object) => resolveInputs(loaded, { "example/fork:base": answers });
+    assert.equal((yield* resolve({ enabled: false })).policy.bundles[0]?.files.length, 0);
+    yield* assertFails(resolve({ enabled: false, tools: ["a"] }), /not declared/);
+    yield* assertFails(resolve({ enabled: true }), /Missing explicit/);
+    for (const tools of [[], ["c"], ["a", "a"]]) {
+      yield* assertFails(
+        resolve({ enabled: true, tools, target: "config.json" }),
+        /requires unique/,
+      );
+    }
+    for (const target of ["../config.json", ".BUTTONS.json", ".git/config"]) {
+      yield* assertFails(resolve({ enabled: true, tools: ["a"], target }), /safe/i);
+    }
+  }),
+);
+
+it.effect("free-form inputs cannot supply command steps or control earlier prompts", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    const command = { id: "command", prompt: "Command?", type: "string" };
+    yield* Effect.promise(async () => {
+      await f.write("base/files/tasks.json", { check: "@@base:command@@" });
+      await f.add("base", {
+        inputs: [command],
+        files: [
+          {
+            source: "files/tasks.json",
+            target: "tasks.json",
+            operation: "compose",
+            format: "json",
+            fields: { "/check": { merge: "command-chain" } },
+          },
+        ],
+      });
+    });
+    yield* assertFails(f.load(), /Expected a choice/);
+    yield* Effect.promise(() =>
+      f.add("base", {
+        inputs: [{ ...runner, when: { input: "command", equals: "check" } }, command],
+      }),
+    );
+    yield* assertFails(f.load(), /earlier input/);
+  }),
+);

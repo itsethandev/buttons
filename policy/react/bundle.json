@@ -8,9 +8,15 @@
       "target": ".oxlintrc.json",
       "operation": "compose",
       "format": "json",
-      "fields": {
-        "/plugins": { "merge": "append-unique" }
-      }
+      "fields": { "/plugins": { "merge": "append-unique" } }
+    },
+    {
+      "source": "files/tsconfig.json",
+      "target": "@@typescript:config@@",
+      "operation": "compose",
+      "format": "jsonc",
+      "when": { "input": "typescript:manage-tsconfig", "equals": true },
+      "defaultMode": "seed"
     }
   ]
 }

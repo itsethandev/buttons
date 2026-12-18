@@ -6,13 +6,33 @@ const Text = Schema.String.check(
   Schema.makeFilter((value) => value.trim().length > 0 || "Must not be blank"),
 );
 const InputValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
+const When = Schema.Struct({ input: Text, equals: InputValue });
+export type Condition = typeof When.Type;
+const Lookup = Schema.Struct({
+  file: Text,
+  field: Text,
+  format: Schema.Literals(["json", "jsonc"]),
+});
+const commonInput = {
+  id: Text,
+  prompt: Text,
+  when: Schema.optionalKey(When),
+  suggestFrom: Schema.optionalKey(
+    Schema.Struct({ ...Lookup.fields, ifPresent: Schema.optionalKey(InputValue) }),
+  ),
+  skipIfPresent: Schema.optionalKey(Lookup),
+};
 const FieldMode = Schema.Literals(["seed", "replace"]);
 const FieldDeclaration = Schema.Struct({
+  when: Schema.optionalKey(When),
   mode: Schema.optionalKey(FieldMode),
   merge: Schema.optionalKey(Schema.Literals(["append-unique", "command-chain"])),
   replaces: Schema.optionalKey(Text),
 });
 export const FileDeclaration = Schema.Struct({
+  when: Schema.optionalKey(When),
+  ifExists: Schema.optionalKey(Schema.Boolean),
+  unlessSelected: Schema.optionalKey(Text),
   source: Text,
   target: Text,
   operation: Schema.Literals(["seed", "compose", "replace"]),
@@ -25,6 +45,9 @@ export type FileDeclaration = typeof FileDeclaration.Type;
 export const BundleDeclaration = Schema.Struct({
   name: Text,
   description: Text,
+  notes: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ message: Text, when: Schema.optionalKey(When) })),
+  ),
   note: Schema.optionalKey(Text),
   requires: Schema.optionalKey(Schema.Array(Text)),
   hidden: Schema.optionalKey(Schema.Boolean),
@@ -33,26 +56,32 @@ export const BundleDeclaration = Schema.Struct({
     Schema.Array(
       Schema.Union([
         Schema.Struct({
-          id: Text,
-          prompt: Text,
+          ...commonInput,
+          type: Schema.Literal("multiselect"),
+          options: Schema.NonEmptyArray(Text),
+          default: Schema.optionalKey(Schema.NonEmptyArray(Text)),
+        }),
+        Schema.Struct({
+          ...commonInput,
           type: Schema.Literal("choice"),
           options: Schema.NonEmptyArray(Text),
           default: Schema.optionalKey(Text),
         }),
         Schema.Struct({
-          id: Text,
-          prompt: Text,
+          ...commonInput,
           type: Schema.Literals(["string", "number", "boolean", "path"]),
           default: Schema.optionalKey(InputValue),
-          destination: Schema.Struct({
-            file: Text,
-            field: Schema.Array(
-              Schema.Union([
-                Text,
-                Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
-              ]),
-            ),
-          }),
+          destination: Schema.optionalKey(
+            Schema.Struct({
+              file: Text,
+              field: Schema.Array(
+                Schema.Union([
+                  Text,
+                  Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+                ]),
+              ),
+            }),
+          ),
         }),
       ]),
     ),
@@ -84,6 +113,7 @@ export interface PolicyCatalog {
 }
 export type PolicySelections = readonly string[];
 export type NativeFile = {
+  readonly ifExists?: boolean;
   readonly path: string;
   readonly source: string;
   readonly content: string;

@@ -13,7 +13,12 @@ const Id = Schema.String.check(
     (value) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) || "Expected a lowercase hyphenated ID",
   ),
 );
-export const Answer = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
+export const Answer = Schema.Union([
+  Schema.String,
+  Schema.Finite,
+  Schema.Boolean,
+  Schema.Array(Schema.String),
+]);
 /** Resolved input answers use source-qualified keys; persisted answers are source-local. */
 export const Answers = Schema.Record(Schema.String, Schema.Record(Id, Answer));
 export type Answer = typeof Answer.Type;

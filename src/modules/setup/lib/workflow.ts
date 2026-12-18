@@ -6,9 +6,11 @@ import {
   type ApplicationReport,
   OperationError,
 } from "../../application/index.ts";
-import { type ChangePlan, type PlanError } from "../../planning/index.ts";
+import { readTargetSnapshot, type ChangePlan, type PlanError } from "../../planning/index.ts";
+import { json, fieldAt } from "../../policy/documents.ts";
 import {
   discoverPolicy,
+  enabled,
   enumerateInputs,
   loadPreviousIntent,
   qualifiedAnswers,
@@ -187,6 +189,28 @@ function explainDependencies(policy: LoadedPolicy, ui: SetupPresentation) {
     ui.note({ kind: "included-dependency", bundle: bundle.key, requiredBy });
   }
 }
+const lookup = (projectRoot: string, source: NonNullable<DeclaredInput["input"]["suggestFrom"]>) =>
+  Effect.gen(function* () {
+    const snapshot = yield* readTargetSnapshot(projectRoot, [source.file]);
+    const file = snapshot.files[source.file];
+    if (file?.kind !== "file") {
+      return undefined;
+    }
+    const value = yield* json(
+      { bundle: "project", source: source.file },
+      Buffer.from(file.base64, "base64").toString(),
+      source.format === "jsonc",
+    );
+    const found = fieldAt(value, source.field);
+    return found === undefined ? undefined : (source.ifPresent ?? found);
+  }).pipe(Effect.orElseSucceed(() => undefined));
+
+function canEdit(options: SetupOptions, bundle: string) {
+  return (
+    options.command === undefined ||
+    (options.command === "add" && bundle.startsWith(`${options.repository?.toLowerCase() ?? ""}:`))
+  );
+}
 function collectAnswers(
   policy: LoadedPolicy,
   previous: SavedIntent | undefined,
@@ -195,15 +219,31 @@ function collectAnswers(
   return Effect.gen(function* () {
     const saved = qualifiedAnswers(previous?.sources ?? []);
     const answers: Record<string, Record<string, Answer>> = {};
-    for (const declaration of yield* enumerateInputs(policy, previous)) {
-      const editable =
-        options.command === undefined ||
-        (options.command === "add" &&
-          declaration.bundle.startsWith(`${options.repository?.toLowerCase() ?? ""}:`));
+    const declarations = yield* enumerateInputs(policy, previous, (input) => {
+      const source = input.suggestFrom;
+      if (source === undefined) {
+        return Effect.void;
+      }
+      return lookup(options.projectRoot, source).pipe(
+        Effect.map((value) =>
+          input.type === "path" && typeof value === "string" ? value.replace(/\/$/, "") : value,
+        ),
+      );
+    });
+    for (const declaration of declarations) {
+      const { input } = declaration;
+      if (!enabled(declaration.bundle, input.when, answers)) {
+        continue;
+      }
+      const skip =
+        input.skipIfPresent !== undefined &&
+        (yield* lookup(options.projectRoot, input.skipIfPresent)) !== undefined;
+      const editable = canEdit(options, declaration.bundle);
       const prior = saved[declaration.bundle]?.[declaration.input.id];
       const value =
-        !editable && prior !== undefined && prior === declaration.initialValue
-          ? prior
+        declaration.initialValue !== undefined &&
+        (skip || (!editable && prior === declaration.initialValue))
+          ? declaration.initialValue
           : yield* options.presentation.input(declaration);
       (answers[declaration.bundle] ??= {})[declaration.input.id] = value;
     }

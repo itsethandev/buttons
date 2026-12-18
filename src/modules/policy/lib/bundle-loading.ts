@@ -20,7 +20,7 @@ import {
   type Check,
   type Context,
 } from "./bundle-io.ts";
-import { choiceReference, choiceSegments, nativeFiles } from "./bundle-native.ts";
+import { reference, segments, nativeFiles } from "./bundle-native.ts";
 import {
   BundleDeclaration,
   type BundleInfo,
@@ -178,6 +178,48 @@ function resolveBundles(
   });
 }
 
+type Input = ScannedBundle["validInputs"][number];
+function matches(input: Input, value: string | number | boolean) {
+  return input.type === "choice"
+    ? typeof value === "string" && input.options.includes(value)
+    : typeof value === (input.type === "path" ? "string" : input.type);
+}
+function checkConditions(
+  { info, validInputs, validFiles }: ScannedBundle,
+  lookup: (owner: string, id: string | undefined) => Input | undefined,
+  check: Check,
+) {
+  return Effect.gen(function* () {
+    const ctx = { bundle: info.key, source: info.source };
+    for (const item of [
+      ...validInputs,
+      ...validFiles,
+      ...validFiles.flatMap((file) => Object.values(file.fields ?? {})),
+      ...(info.declaration.notes ?? []),
+    ]) {
+      if (item.when === undefined) {
+        continue;
+      }
+      const [owner, id] = item.when.input.includes(":")
+        ? item.when.input.split(":")
+        : [info.id, item.when.input];
+      const input = lookup(owner ?? "", id);
+      const earlier =
+        owner !== info.id ||
+        !("prompt" in item) ||
+        validInputs.indexOf(input ?? item) < validInputs.indexOf(item);
+      const valid = input !== undefined && earlier && matches(input, item.when.equals);
+      yield* check(
+        validate(
+          ctx,
+          item.when.input,
+          valid,
+          "Expected a matching condition on an earlier input or direct requirement",
+        ),
+      );
+    }
+  });
+}
 function loadFiles(
   bundle: ScannedBundle,
   catalog: ReadonlyMap<string, ScannedBundle | null>,
@@ -187,25 +229,42 @@ function loadFiles(
     const { info, validFiles, validInputs } = bundle;
     const loaded = yield* nativeFiles(info, validFiles, validInputs, check);
     const allowed = [info.id, ...bundle.requires];
+    const ctx = { bundle: info.key, source: info.source };
+    function lookup(owner: string, id: string | undefined) {
+      return allowed.includes(owner)
+        ? catalog.get(owner)?.validInputs.find((input) => input.id === id)
+        : undefined;
+    }
+    yield* checkConditions(bundle, lookup, check);
     for (const file of loaded.files) {
-      const references = choiceSegments(file).flatMap(({ content }) =>
-        Array.from(content.matchAll(choiceReference)),
-      );
-      for (const [token, owner, id] of references) {
-        const valid =
-          owner !== undefined &&
-          allowed.includes(owner) &&
-          catalog
-            .get(owner)
-            ?.validInputs.some((input) => input.type === "choice" && input.id === id) === true;
-        yield* check(
-          validate(
-            { bundle: info.key, source: file.source },
-            token,
-            valid,
-            "Expected a choice from this bundle or a direct requirement",
-          ),
-        );
+      for (const { content, target, command } of [
+        { content: file.path, target: true, command: false },
+        ...segments(file).map((segment) => ({
+          content: segment.content,
+          target: false,
+          command: segment.command,
+        })),
+      ]) {
+        for (const [token, owner, id] of content.matchAll(reference)) {
+          const input = lookup(owner ?? "", id);
+          const valid = target
+            ? input?.type === "path"
+            : input?.type === "choice" ||
+              (command !== true &&
+                file.format !== "text" &&
+                input !== undefined &&
+                (content === token || input.type === "path"));
+          yield* check(
+            validate(
+              { ...ctx, source: file.source },
+              token,
+              valid,
+              target
+                ? "Expected a path from this bundle or a direct requirement"
+                : "Expected a choice or compatible JSON input from this bundle or a direct requirement",
+            ),
+          );
+        }
       }
     }
     return loaded;

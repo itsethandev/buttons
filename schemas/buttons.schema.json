@@ -14,15 +14,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "created": {
-              "const": true
-            },
+            "created": { "const": true },
             "items": {
               "type": "array",
-              "items": {
-                "type": "integer",
-                "minimum": 0
-              }
+              "items": { "type": "integer", "minimum": 0 }
             }
           }
         }
@@ -35,16 +30,36 @@
         "additionalProperties": false,
         "required": ["repository", "commit", "bundles", "answers"],
         "properties": {
-          "repository": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9_.-]+$" },
-          "commit": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" },
-          "bundles": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+          "repository": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9_.-]+$"
+          },
+          "commit": {
+            "type": "string",
+            "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+          },
+          "bundles": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/id" }
+          },
           "answers": {
             "type": "object",
             "propertyNames": { "$ref": "#/$defs/id" },
             "additionalProperties": {
               "type": "object",
               "propertyNames": { "$ref": "#/$defs/id" },
-              "additionalProperties": { "type": ["string", "number", "boolean"] }
+              "additionalProperties": {
+                "anyOf": [
+                  { "type": ["string", "number", "boolean"] },
+                  {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                ]
+              }
             }
           }
         }

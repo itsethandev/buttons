@@ -21,6 +21,7 @@ import type {
 } from "../plan.ts";
 import { collectFiles, composeTarget, orderedBundles, type Contribution } from "./composition.ts";
 import type { OwnershipChanges } from "./json-composition.ts";
+import { editJsonc } from "./jsonc.ts";
 import { PlanError } from "./plan-errors.ts";
 import { readTargetSnapshot } from "./target-snapshot.ts";
 const equal = (a: FileState, b: FileState) => JSON.stringify(a) === JSON.stringify(b);
@@ -83,7 +84,19 @@ function composeFile({ relative, before, current, prior }: Target, ownership: Ow
     ) {
       return before;
     }
-    return state(jsonContent(output), before, current?.file.executable ?? false);
+    let content = jsonContent(output);
+    if (before.kind === "file" && (current ?? prior)?.file.format === "jsonc") {
+      content = editJsonc(Buffer.from(before.base64, "base64").toString(), original, output);
+      const parsed = yield* decode(relative, state(content, before, false), true);
+      if (canonical(parsed) !== canonical(output)) {
+        return yield* new PlanError({
+          source: relative,
+          field: "$",
+          detail: "Could not preserve JSONC structure",
+        });
+      }
+    }
+    return state(content, before, current?.file.executable ?? false);
   });
 }
 function contributionState(
@@ -105,6 +118,9 @@ function contributionState(
     return composeFile(target, ownership);
   }
   return Effect.succeed(prior?.file.operation === "replace" ? { kind: "absent" } : before);
+}
+function applicable(entry: Contribution | undefined, exists: boolean) {
+  return entry?.file.ifExists === true && !exists ? undefined : entry;
 }
 function planFiles(
   snapshot: TargetSnapshot,
@@ -131,14 +147,16 @@ function planFiles(
       if (relative === selectionFilename) {
         continue;
       }
-      const current = selected.get(relative),
-        old = prior.get(relative);
+      const current = applicable(selected.get(relative), before.kind === "file");
+      const owned = previous?.[relative];
+      const old = applicable(prior.get(relative), owned !== undefined);
       const next: Record<string, Ownership> = {};
       const after = yield* contributionState(
         { relative, before, current, prior: old },
-        { previous: previous?.[relative] ?? {}, next },
+        { previous: owned ?? {}, next },
       );
-      if (Object.keys(next).length > 0) {
+      // An empty record distinguishes an applied conditional file from an absent target.
+      if (current?.file.ifExists === true || Object.keys(next).length > 0) {
         managed[relative] = next;
       }
       add(relative, before, after, current?.owners ?? old?.owners ?? []);
@@ -198,16 +216,11 @@ export function planProject(
     return {
       sources,
       bundles,
-      notes: selected.flatMap((bundle) =>
-        bundle.declaration.note === undefined
-          ? []
-          : [
-              {
-                bundle: bundle.key,
-                name: bundle.declaration.name,
-                message: bundle.declaration.note,
-              },
-            ],
+      notes: selected.flatMap(({ key, declaration }) =>
+        [
+          ...(declaration.note !== undefined ? [{ message: declaration.note }] : []),
+          ...(declaration.notes ?? []),
+        ].map(({ message }) => ({ bundle: key, name: declaration.name, message })),
       ),
       snapshot,
       files,

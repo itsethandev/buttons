@@ -3,63 +3,41 @@
   "title": "Buttons bundle",
   "type": "object",
   "properties": {
-    "name": {
-      "type": "string"
-    },
-    "description": {
-      "type": "string"
-    },
-    "note": {
-      "type": "string",
-      "pattern": "\\S"
-    },
-    "requires": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "hidden": {
-      "type": "boolean"
-    },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "note": { "type": "string", "pattern": "\\S" },
+    "requires": { "type": "array", "items": { "type": "string" } },
+    "hidden": { "type": "boolean" },
     "files": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "source": {
-            "type": "string"
-          },
-          "target": {
-            "type": "string"
-          },
-          "operation": {
-            "type": "string",
-            "enum": ["seed", "compose", "replace"]
-          },
-          "format": {
-            "type": "string",
-            "enum": ["json", "jsonc"]
-          },
-          "defaultMode": {
-            "type": "string",
-            "enum": ["seed", "replace"]
-          },
+          "source": { "type": "string" },
+          "target": { "type": "string" },
+          "operation": { "type": "string", "enum": ["seed", "compose", "replace"] },
+          "format": { "type": "string", "enum": ["json", "jsonc"] },
+          "defaultMode": { "type": "string", "enum": ["seed", "replace"] },
           "fields": {
             "type": "object",
             "additionalProperties": {
               "type": "object",
               "properties": {
                 "mode": { "type": "string", "enum": ["seed", "replace"] },
-                "merge": { "type": "string", "enum": ["append-unique", "command-chain"] },
-                "replaces": { "type": "string" }
+                "merge": {
+                  "type": "string",
+                  "enum": ["append-unique", "command-chain"]
+                },
+                "replaces": { "type": "string" },
+                "when": { "$ref": "#/$defs/when" }
               },
               "additionalProperties": false
             }
           },
-          "executable": {
-            "type": "boolean"
-          }
+          "executable": { "type": "boolean" },
+          "when": { "$ref": "#/$defs/when" },
+          "ifExists": { "type": "boolean" },
+          "unlessSelected": { "type": "string", "pattern": "\\S" }
         },
         "required": ["source", "target", "operation"],
         "additionalProperties": false
@@ -81,7 +59,10 @@
                 "uniqueItems": true,
                 "items": { "type": "string", "pattern": "\\S" }
               },
-              "default": { "type": "string" }
+              "default": { "type": "string" },
+              "when": { "$ref": "#/$defs/when" },
+              "suggestFrom": { "$ref": "#/$defs/suggestFrom" },
+              "skipIfPresent": { "$ref": "#/$defs/lookup" }
             },
             "required": ["id", "prompt", "type", "options"],
             "additionalProperties": false
@@ -89,42 +70,24 @@
           {
             "type": "object",
             "properties": {
-              "id": {
-                "type": "string"
-              },
-              "prompt": {
-                "type": "string"
-              },
+              "id": { "type": "string" },
+              "prompt": { "type": "string" },
               "type": {
                 "type": "string",
                 "enum": ["string", "number", "boolean", "path"]
               },
               "default": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "boolean"
-                  }
-                ]
+                "anyOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }]
               },
               "destination": {
                 "type": "object",
                 "properties": {
-                  "file": {
-                    "type": "string"
-                  },
+                  "file": { "type": "string" },
                   "field": {
                     "type": "array",
                     "items": {
                       "anyOf": [
-                        {
-                          "type": "string"
-                        },
+                        { "type": "string" },
                         {
                           "type": "integer",
                           "minimum": 0,
@@ -136,16 +99,85 @@
                 },
                 "required": ["file", "field"],
                 "additionalProperties": false
-              }
+              },
+              "when": { "$ref": "#/$defs/when" },
+              "suggestFrom": { "$ref": "#/$defs/suggestFrom" }
             },
-            "required": ["id", "prompt", "type", "destination"],
+            "required": ["id", "prompt", "type"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "prompt": { "type": "string" },
+              "type": { "const": "multiselect" },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "\\S" }
+              },
+              "default": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "\\S" }
+              },
+              "when": { "$ref": "#/$defs/when" },
+              "suggestFrom": { "$ref": "#/$defs/suggestFrom" }
+            },
+            "required": ["id", "prompt", "type", "options"],
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string", "pattern": "\\S" },
+          "when": { "$ref": "#/$defs/when" }
+        },
+        "required": ["message"],
+        "additionalProperties": false
       }
     }
   },
   "required": ["name", "description"],
   "additionalProperties": false,
-  "$defs": {}
+  "$defs": {
+    "when": {
+      "type": "object",
+      "properties": {
+        "input": { "type": "string", "pattern": "\\S" },
+        "equals": { "type": ["string", "number", "boolean"] }
+      },
+      "required": ["input", "equals"],
+      "additionalProperties": false
+    },
+    "lookup": {
+      "type": "object",
+      "properties": {
+        "file": { "type": "string", "pattern": "\\S" },
+        "field": { "type": "string", "pattern": "^/" },
+        "format": { "enum": ["json", "jsonc"] }
+      },
+      "required": ["file", "field", "format"],
+      "additionalProperties": false
+    },
+    "suggestFrom": {
+      "type": "object",
+      "properties": {
+        "file": { "type": "string", "pattern": "\\S" },
+        "field": { "type": "string", "pattern": "^/" },
+        "format": { "enum": ["json", "jsonc"] },
+        "ifPresent": { "type": ["string", "number", "boolean"] }
+      },
+      "required": ["file", "field", "format"],
+      "additionalProperties": false
+    }
+  }
 }

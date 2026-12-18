@@ -44,3 +44,25 @@ export function commandSteps(value: JsonValue | undefined): string[] | undefined
     ? steps
     : undefined;
 }
+
+export const pointerKeys = (at: string): string[] =>
+  at
+    .slice(1)
+    .split("/")
+    .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
+export function fieldAt(value: JsonValue, at: string): JsonValue | undefined {
+  let result = value;
+  for (const key of pointerKeys(at)) {
+    let next: JsonValue | undefined;
+    if (isObject(result) && Object.hasOwn(result, key)) {
+      next = result[key];
+    } else if (isArray(result) && /^(0|[1-9][0-9]*)$/.test(key)) {
+      next = result[Number(key)];
+    }
+    if (next === undefined) {
+      return undefined;
+    }
+    result = next;
+  }
+  return result;
+}

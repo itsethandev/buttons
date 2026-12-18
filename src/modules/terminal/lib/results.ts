@@ -30,8 +30,8 @@ export function showSourceInspection(source: SourceInspection): void {
     }
     for (const input of bundle.inputs) {
       const type =
-        input.type === "choice"
-          ? input.options.map((value) => stripVTControlCharacters(value)).join(" | ")
+        "options" in input
+          ? `${input.type}: ${input.options.map((value) => stripVTControlCharacters(value)).join(" | ")}`
           : input.type;
       console.log(`  Input ${input.id} (${type}): ${stripVTControlCharacters(input.prompt)}`);
     }

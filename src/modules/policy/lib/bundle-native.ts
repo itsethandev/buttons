@@ -103,6 +103,7 @@ function readFile(info: BundleInfo, declaration: FileDeclaration, check: Check) 
     }
     const content = yield* readText(ctx);
     const common = {
+      ...(declaration.ifExists === true ? { ifExists: true } : {}),
       path: declaration.target,
       source,
       content,
@@ -118,22 +119,26 @@ function readFile(info: BundleInfo, declaration: FileDeclaration, check: Check) 
   });
 }
 type Input = NonNullable<BundleInfo["declaration"]["inputs"]>[number];
-type FieldInput = Exclude<Input, { type: "choice" }>;
+type FieldInput = {
+  id: string;
+  destination: NonNullable<Extract<Input, { destination?: unknown }>["destination"]>;
+};
 function checkDestination(info: BundleInfo, files: readonly NativeFile[], input: FieldInput) {
   return Effect.gen(function* () {
     const ctx = { bundle: info.key, source: info.source };
     const field = `inputs.${input.id}.destination`;
-    const file = files.find((candidate) => candidate.path === input.destination.file);
+    const destination = input.destination;
+    const file = files.find((candidate) => candidate.path === destination.file);
     if (file === undefined || file.format === "text") {
       return yield* validate(
         ctx,
         field,
         false,
-        `Expected this bundle's JSON/JSONC file: ${input.destination.file}`,
+        `Expected this bundle's JSON/JSONC file: ${destination.file}`,
       );
     }
     let value: JsonValue | undefined = file.value;
-    for (const key of input.destination.field) {
+    for (const key of destination.field) {
       yield* validate(
         ctx,
         field,
@@ -141,7 +146,7 @@ function checkDestination(info: BundleInfo, files: readonly NativeFile[], input:
           typeof value === "object" &&
           (Array.isArray(value) ? typeof key === "number" : typeof key === "string") &&
           Object.hasOwn(value, key),
-        `Destination field ${canonical(input.destination.field)} must exist with object keys/array indexes in ${file.source}`,
+        `Destination field ${canonical(destination.field)} must exist with object keys/array indexes in ${file.source}`,
       );
       if (isArray(value) && typeof key === "number") {
         value = value[key];
@@ -168,10 +173,11 @@ export function nativeFiles(
       }
     }
     const destinations: FieldInput[] = [];
-    for (const input of inputs) {
-      if (input.type === "choice") {
+    for (const item of inputs) {
+      if (!("destination" in item)) {
         continue;
       }
+      const input = { id: item.id, destination: item.destination };
       const target = input.destination.file;
       const declared = (info.declaration.files ?? []).filter(
         (file) => file.target.toLowerCase() === target.toLowerCase(),
@@ -210,20 +216,29 @@ export function nativeFiles(
   });
 }
 
-export const choiceReference = /@@([a-z0-9-]+):([a-z0-9-]+)@@/g;
+export const reference = /@@([a-z0-9-]+):([a-z0-9-]+)@@/g;
 
+type Segment = Edit & { readonly command?: boolean };
 /** Validation and binding must see the same strings, including JSON escapes but not keys or comments. */
-export function choiceSegments(file: NativeFile): Edit[] {
+export function segments(file: NativeFile): Segment[] {
   if (file.format === "text") {
     return [{ offset: 0, length: file.content.length, content: file.content }];
   }
-  const segments: Edit[] = [];
+  const result: Segment[] = [];
   visitJson(file.content, {
-    onLiteralValue: (value: unknown, offset, length) => {
+    onLiteralValue: (value: unknown, offset, length, ...[, , pathOf]) => {
       if (typeof value === "string" && value.includes("@@")) {
-        segments.push({ offset, length, content: value });
+        const pointer = pathOf()
+          .map((key) => `/${String(key).replaceAll("~", "~0").replaceAll("/", "~1")}`)
+          .join("");
+        result.push({
+          offset,
+          length,
+          content: value,
+          command: file.fields[pointer]?.merge === "command-chain",
+        });
       }
     },
   });
-  return segments;
+  return result;
 }
