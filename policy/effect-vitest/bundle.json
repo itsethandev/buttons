@@ -12,6 +12,7 @@
       }
     ]
   },
+  "guides": [{ "source": "guides/effect-tests.md" }],
   "files": [
     {
       "source": "files/package.json",
@@ -19,6 +20,5 @@
       "operation": "compose",
       "format": "json"
     }
-  ],
-  "note": "For Effect 4 tests, import it from @effect/vitest and use it.effect with an Effect program."
+  ]
 }

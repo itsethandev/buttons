@@ -21,6 +21,18 @@
       "required": ["all"],
       "additionalProperties": false
     },
+    "guides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": { "type": "string", "pattern": "^guides/[a-z0-9]+(?:-[a-z0-9]+)*\\.md$" },
+          "when": { "$ref": "#/$defs/when" }
+        },
+        "required": ["source"],
+        "additionalProperties": false
+      }
+    },
     "files": {
       "type": "array",
       "items": {

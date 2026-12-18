@@ -130,14 +130,14 @@ function compositionFields(a: NativeFile, b: NativeFile, source: string) {
   }
   return { ...a.fields, ...b.fields };
 }
-function addFile(files: Map<string, Contribution>, bundle: LoadedBundle, file: NativeFile) {
+function addFile(files: Map<string, Contribution>, owner: string, file: NativeFile) {
   const previous = files.get(file.path);
   if (previous === undefined) {
-    files.set(file.path, { file, owners: [bundle.key] });
+    files.set(file.path, { file, owners: [owner] });
     return;
   }
   const a = previous.file;
-  const source = `${previous.owners.join(", ")} and ${bundle.key} (${file.source})`;
+  const source = `${previous.owners.join(", ")} and ${owner} (${file.source})`;
   if (
     a.unlessExists !== file.unlessExists ||
     Boolean(a.ifExists) !== Boolean(file.ifExists) ||
@@ -153,7 +153,38 @@ function addFile(files: Map<string, Contribution>, bundle: LoadedBundle, file: N
   } else if (a.content !== file.content) {
     conflict(source, file.path, "Different complete-file contributions");
   }
-  files.set(file.path, { file: combined, owners: [...previous.owners, bundle.key] });
+  files.set(file.path, { file: combined, owners: [...previous.owners, owner] });
+}
+function markdownLabel(text: string) {
+  return text.replace(/\s+/g, " ").replace(/[\\[\]`*_<>]/g, "\\$&");
+}
+function guideIndex(bundles: readonly LoadedBundle[]): NativeFile | undefined {
+  const sections: string[] = [];
+  const multipleSources = new Set(bundles.map((bundle) => bundle.repository)).size > 1;
+  for (const bundle of bundles) {
+    const links = bundle.files.flatMap(({ path, guideTitle }) =>
+      guideTitle === undefined
+        ? []
+        : [`- [${markdownLabel(guideTitle)}](${path.slice(".buttons/".length)})`],
+    );
+    if (links.length > 0) {
+      const name = markdownLabel(bundle.declaration.name);
+      const heading = multipleSources ? `${name} (${markdownLabel(bundle.repository)})` : name;
+      sections.push(`## ${heading}\n\n${links.join("\n")}`);
+    }
+  }
+  if (sections.length === 0) {
+    return undefined;
+  }
+  return {
+    path: ".buttons/README.md",
+    source: "Buttons guide index",
+    operation: "replace",
+    executable: false,
+    format: "text",
+    fields: {},
+    content: `# Project conventions\n\nButtons maintains these guides from the policies pinned in \`.buttons.json\`.\n\n${sections.join("\n\n")}\n`,
+  };
 }
 function checkDestinations(files: ReadonlyMap<string, Contribution>) {
   const paths = [...files.keys()].toSorted();
@@ -177,7 +208,8 @@ export function collectFiles(
   return Effect.try({
     try: () => {
       const files = new Map<string, Contribution>();
-      const contributions = orderedBundles(bundles).flatMap((bundle) =>
+      const ordered = orderedBundles(bundles);
+      const contributions = ordered.flatMap((bundle) =>
         bundle.files.map((file) => ({ bundle, file })),
       );
       const originals = new Map(
@@ -188,7 +220,11 @@ export function collectFiles(
         replaceFields(contributions, entry, originals, replacements);
       }
       for (const { bundle, file } of contributions) {
-        addFile(files, bundle, file);
+        addFile(files, bundle.key, file);
+      }
+      const index = guideIndex(ordered);
+      if (index !== undefined) {
+        addFile(files, index.source, index);
       }
       checkDestinations(files);
       return files;

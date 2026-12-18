@@ -12,6 +12,7 @@
       }
     ]
   },
+  "guides": [{ "source": "guides/backend-tests.md" }],
   "files": [
     {
       "source": "files/package.json",
@@ -19,6 +20,5 @@
       "operation": "compose",
       "format": "json"
     }
-  ],
-  "note": "Put // @vitest-environment edge-runtime at the top of Convex tests and import convexTest from convex-test. Use the existing unit, integration or contract suites."
+  ]
 }

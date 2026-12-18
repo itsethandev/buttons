@@ -64,6 +64,73 @@ const plan = Effect.fnUntraced(function* (
   });
 });
 it.effect(
+  "active guides share one index and note, return after deletion and leave with their selection",
+  (t) =>
+    Effect.gen(function* () {
+      const f = yield* Effect.promise(() => fixture(t));
+      yield* Effect.promise(async () => {
+        await f.add("base", {
+          guides: [{ source: "guides/start.md", when: { selected: "extra" } }],
+        });
+        await f.write("base/guides/start.md", "# Start here\n");
+        await f.add("extra", { name: "Extra", guides: [{ source: "guides/start.md" }] });
+        await f.write("extra/guides/start.md", "# Another [guide]\n");
+        await f.write("extra/files/.buttons/local.md", "Separate contribution");
+      });
+      const active = yield* f.load(["extra"]);
+      const initial = yield* plan(f.project, active);
+      const index = content(initial, ".buttons/README.md");
+      assert.ok(index.includes("[Start here](guides/example/fork/base/start.md)"));
+      assert.ok(index.includes("[Another \\[guide\\]](guides/example/fork/extra/start.md)"));
+      assert.equal(content(initial, ".buttons/local.md"), "Separate contribution");
+      const report = yield* apply(initial);
+      assert.equal(report.notes.length, 1);
+      assert.ok(defined(report.notes[0]).message.includes(".buttons/README.md"));
+      const guide = ".buttons/guides/example/fork/base/start.md";
+      yield* Effect.promise(() => fs.unlink(path.join(f.project, guide)));
+      const rerun = yield* plan(f.project, active, active);
+      assert.equal(content(rerun, guide), "# Start here\n");
+      yield* apply(rerun);
+      const removed = yield* plan(f.project, yield* f.load(), active);
+      assert.deepEqual(removed.notes, []);
+      assert.equal(removed.files.find((file) => file.path === guide)?.kind, "removal");
+      assert.equal(
+        removed.files.find((file) => file.path === ".buttons/README.md")?.kind,
+        "removal",
+      );
+    }),
+);
+
+it.effect(
+  "identically named guides from different sources have distinct links and bound paths",
+  (t) =>
+    Effect.gen(function* () {
+      const f = yield* Effect.promise(() => fixture(t));
+      yield* Effect.promise(async () => {
+        await f.add("base", {
+          inputs: [{ id: "dir", type: "path", prompt: "Directory?" }],
+          guides: [{ source: "guides/start.md" }],
+        });
+        await f.write("base/guides/start.md", "# Start\nUse `@@base:dir@@`.");
+      });
+      const a = yield* f.load();
+      const b = yield* loadPolicy(f.policy, ["base"], { ...revision, repository: "another/fork" });
+      const resolved = yield* resolveInputs(
+        { ...a, bundles: [...a.bundles, ...b.bundles], sources: [...a.sources, ...b.sources] },
+        {
+          "example/fork:base": { dir: "src/a" },
+          "another/fork:base": { dir: "src/b" },
+        },
+      );
+      const result = yield* planProject(f.project, resolved);
+      for (const [owner, dir] of Object.entries({ example: "src/a", another: "src/b" })) {
+        const relative = `guides/${owner}/fork/base/start.md`;
+        assert.ok(content(result, ".buttons/README.md").includes(`(${relative})`));
+        assert.equal(content(result, `.buttons/${relative}`), `# Start\nUse \`${dir}\`.`);
+      }
+    }),
+);
+it.effect(
   "plans capture notes from selected bundles and dependencies, retain them on reruns, and omit deselected notes",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));

@@ -47,6 +47,5 @@
         }
       }
     }
-  ],
-  "note": "Existing settings take precedence. Projects using vercel.ts must configure deployment settings there instead."
+  ]
 }

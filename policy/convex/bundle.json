@@ -2,6 +2,7 @@
   "name": "Convex",
   "description": "Access control, bounded queries, and Convex best practices",
   "requires": ["typescript"],
+  "guides": [{ "source": "guides/environment-variables.md" }],
   "files": [
     {
       "source": "files/.oxfmtrc.json",
@@ -99,12 +100,6 @@
       "type": "boolean",
       "prompt": "Manage a separate TypeScript config for Convex functions?",
       "default": true
-    }
-  ],
-  "notes": [
-    {
-      "message": "Run npx convex ai-files install to install the selected Convex skills.",
-      "when": { "input": "ai-files", "equals": true }
     }
   ]
 }

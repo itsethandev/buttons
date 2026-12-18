@@ -1,7 +1,7 @@
 {
   "name": "Playwright",
   "description": "Awaited browser operations, web-first assertions, reliable waits, and focused-test prevention",
-  "note": "Install Chromium with the local Playwright CLI (playwright install chromium). Add *.spec.ts files in your configured test directory and run test:e2e manually. Edit the seeded playwright.config.ts to change server settings.",
+  "note": "Install Chromium using the local Playwright CLI:\n\nplaywright install chromium",
   "inputs": [
     {
       "id": "test-directory",
@@ -24,6 +24,7 @@
     }
   ],
   "requires": ["typescript"],
+  "guides": [{ "source": "guides/browser-tests.md" }],
   "files": [
     {
       "source": "files/playwright.config.ts.template",

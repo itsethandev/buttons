@@ -2,6 +2,14 @@
   "name": "Vitest",
   "description": "Unit tests, optional integration and contract suites, and V8 coverage",
   "requires": ["typescript"],
+  "guides": [
+    { "source": "guides/unit-tests.md" },
+    {
+      "source": "guides/integration-tests.md",
+      "when": { "input": "extras", "contains": "integration" }
+    },
+    { "source": "guides/contract-tests.md", "when": { "input": "extras", "contains": "contract" } }
+  ],
   "inputs": [
     {
       "id": "extras",
@@ -10,17 +18,6 @@
       "options": ["integration", "contract", "coverage"],
       "default": ["integration"],
       "allowEmpty": true
-    }
-  ],
-  "note": "Add *.test.ts or *.test.tsx unit tests. Empty suites fail. Seeded configs and individual scripts are yours to edit.",
-  "notes": [
-    {
-      "when": { "input": "extras", "contains": "integration" },
-      "message": "Use test:integration for *.integration.ts and *.integration.tsx tests. This suite runs manually."
-    },
-    {
-      "when": { "input": "extras", "contains": "contract" },
-      "message": "Add *.contract.ts or *.contract.tsx tests before running check:ci."
     }
   ],
   "files": [

@@ -39,7 +39,7 @@
   ],
   "notes": [
     {
-      "message": "Set CONVEX_DEPLOY_KEY in Vercel. Scope the production key to Production only. Use a separate preview key for isolated preview deployments. Verify the build script and any existing build command before deploying.",
+      "message": "Configure CONVEX_DEPLOY_KEY in Vercel for the environments that should deploy Convex.",
       "when": {
         "input": "enabled",
         "equals": true

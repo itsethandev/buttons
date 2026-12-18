@@ -66,6 +66,9 @@ export const BundleDeclaration = Schema.Struct({
   requires: Schema.optionalKey(Schema.Array(Text)),
   hidden: Schema.optionalKey(Schema.Boolean),
   activateWhen: Schema.optionalKey(Schema.Struct({ all: Schema.NonEmptyArray(Selected) })),
+  guides: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ source: Text, when: Schema.optionalKey(When) })),
+  ),
   files: Schema.optionalKey(Schema.Array(FileDeclaration)),
   inputs: Schema.optionalKey(
     Schema.Array(
@@ -129,6 +132,9 @@ export interface PolicyCatalog {
 }
 export type PolicySelections = readonly string[];
 export type NativeFile = {
+  readonly guideTitle?: string;
+  readonly when?: Condition;
+  readonly unlessSelected?: string;
   readonly ifExists?: boolean;
   readonly unlessExists?: string;
   readonly path: string;

@@ -379,13 +379,9 @@ function bindBundle(bundle: LoadedBundle, answers: Answers, policy: LoadedPolicy
   return Effect.try({
     try: () => {
       const files = bundle.files.flatMap((file) => {
-        const declaration = bundle.declaration.files?.find((item) => item.target === file.path);
         if (
-          !enabled(bundle.key, declaration?.when, answers, policy) ||
-          policy.bundles.some(
-            (other) =>
-              other.repository === bundle.repository && other.id === declaration?.unlessSelected,
-          )
+          !enabled(bundle.key, file.when, answers, policy) ||
+          (file.unlessSelected !== undefined && selected(policy, bundle.key, file.unlessSelected))
         ) {
           return [];
         }

@@ -1,7 +1,6 @@
 {
   "name": "GitHub Actions checks",
   "description": "Run check:ci in GitHub Actions using the project's declared package manager",
-  "note": "The workflow runs check:ci, including the project's typecheck script. Add project tests to check:ci or separate CI jobs.",
   "requires": ["typescript"],
   "files": [
     {

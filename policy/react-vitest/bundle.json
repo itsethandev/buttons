@@ -12,6 +12,7 @@
       }
     ]
   },
+  "guides": [{ "source": "guides/component-tests.md" }],
   "files": [
     {
       "source": "files/package.json",
@@ -24,6 +25,5 @@
       "target": "tests/setup/react.ts",
       "operation": "seed"
     }
-  ],
-  "note": "Put // @vitest-environment jsdom at the top of DOM tests and import tests/setup/react.ts using a relative path for DOM matchers and cleanup. Use *.test.tsx, *.integration.tsx or *.contract.tsx."
+  ]
 }
