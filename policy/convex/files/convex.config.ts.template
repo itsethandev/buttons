@@ -1,0 +1,11 @@
+import { defineApp } from "convex/server";
+// import { v } from "convex/values";
+
+const app = defineApp({
+  env: {
+    // Declare variables here, then read them via env from "./_generated/server".
+    // API_KEY: v.string(),
+  },
+});
+
+export default app;

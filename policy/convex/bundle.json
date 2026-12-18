@@ -39,6 +39,11 @@
       }
     },
     {
+      "source": "files/convex.config.ts.template",
+      "target": "@@convex:functions-directory@@/convex.config.ts",
+      "operation": "seed"
+    },
+    {
       "source": "files/tsconfig.json",
       "target": "@@convex:functions-directory@@/tsconfig.json",
       "operation": "compose",
