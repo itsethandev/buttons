@@ -40,7 +40,7 @@ class ReportedFailure extends Schema.TaggedError<
 >()("ReportedFailure", {
   cause: Schema.Defect(),
 }) {
-  readonly [Runtime.errorReported] = false;
+  override readonly [Runtime.errorReported] = false;
 }
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

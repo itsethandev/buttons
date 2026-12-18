@@ -1,5 +1,13 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": [".buttons.json", "dist/**", "coverage/**", ".husky/_/**", ".agents/**"],
+  "ignorePatterns": [
+    ".buttons.json",
+    ".buttons/README.md",
+    ".buttons/guides/**",
+    "dist/**",
+    "coverage/**",
+    ".husky/_/**",
+    ".agents/**"
+  ],
   "sortImports": true
 }
