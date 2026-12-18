@@ -33,6 +33,7 @@ export class Cancelled extends Schema.TaggedError<
 type Question<A> = Effect.Effect<A, Cancelled | OperationError>;
 export type SetupNotice =
   | { readonly kind: "no-sources" }
+  | { readonly kind: "integration"; readonly bundle: string; readonly parents: readonly string[] }
   | {
       readonly kind: "retired-selections";
       readonly repository: string;
@@ -179,6 +180,14 @@ function explainDependencies(policy: LoadedPolicy, ui: SetupPresentation) {
     if (explicit) {
       continue;
     }
+    if (bundle.declaration.activateWhen !== undefined) {
+      ui.note({
+        kind: "integration",
+        bundle: bundle.key,
+        parents: bundle.declaration.activateWhen.all.map((item) => item.selected),
+      });
+      continue;
+    }
     const requiredBy = policy.bundles
       .filter(
         (other) =>
@@ -232,7 +241,7 @@ function collectAnswers(
     });
     for (const declaration of declarations) {
       const { input } = declaration;
-      if (!enabled(declaration.bundle, input.when, answers)) {
+      if (!enabled(declaration.bundle, input.when, answers, policy)) {
         continue;
       }
       const skip =

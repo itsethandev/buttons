@@ -94,15 +94,14 @@
     "exclude": {
       "path": [
         "(?:^|/)(?:\\.git|\\.husky|\\.next|\\.output|\\.tanstack|dist|build|coverage)/",
-        "\\.(?:generated|gen)\\.[cm]?[jt]sx?$",
-        "(?:^|/)convex/_generated/"
+        "\\.(?:generated|gen)\\.[cm]?[jt]sx?$"
       ]
     },
     "enhancedResolveOptions": {
       "exportsFields": ["exports"],
       "conditionNames": ["import", "require", "node", "default", "types"]
     },
-    "tsConfig": { "fileName": "tsconfig.json" },
+    "tsConfig": { "fileName": "@@typescript:config@@" },
     "tsPreCompilationDeps": true
   }
 }

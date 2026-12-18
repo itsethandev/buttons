@@ -1,0 +1,46 @@
+{
+  "name": "Bun on Vercel",
+  "description": "Run Vercel Functions on Bun 1.4.x (beta)?",
+  "hidden": true,
+  "activateWhen": {
+    "all": [
+      {
+        "selected": "bun"
+      },
+      {
+        "selected": "vercel"
+      }
+    ]
+  },
+  "files": [
+    {
+      "source": "files/vercel.json",
+      "target": "vercel.json",
+      "operation": "compose",
+      "format": "json",
+      "defaultMode": "seed",
+      "unlessExists": "vercel.ts",
+      "when": {
+        "input": "enabled",
+        "equals": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "enabled",
+      "type": "boolean",
+      "prompt": "Run Vercel Functions on Bun 1.4.x (beta)?",
+      "default": true
+    }
+  ],
+  "notes": [
+    {
+      "message": "Check package.json engines: a Node version without a Bun version can override bunVersion on Vercel.",
+      "when": {
+        "input": "enabled",
+        "equals": true
+      }
+    }
+  ]
+}

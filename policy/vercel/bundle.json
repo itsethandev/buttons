@@ -1,0 +1,52 @@
+{
+  "name": "Vercel",
+  "description": "Seed Vercel configuration and exclude generated deployment artifacts",
+  "requires": ["typescript"],
+  "files": [
+    {
+      "source": "files/vercel.json",
+      "target": "vercel.json",
+      "operation": "compose",
+      "format": "json",
+      "defaultMode": "seed",
+      "unlessExists": "vercel.ts"
+    },
+    {
+      "source": "files/.oxlintrc.json",
+      "target": ".oxlintrc.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/ignorePatterns": {
+          "merge": "append-unique"
+        }
+      }
+    },
+    {
+      "source": "files/.oxfmtrc.json",
+      "target": ".oxfmtrc.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/ignorePatterns": {
+          "merge": "append-unique"
+        }
+      }
+    },
+    {
+      "source": "files/.dependency-cruiser.json",
+      "target": ".dependency-cruiser.json",
+      "operation": "compose",
+      "format": "json",
+      "when": {
+        "selected": "dependency-cruiser"
+      },
+      "fields": {
+        "/options/exclude/path": {
+          "merge": "append-unique"
+        }
+      }
+    }
+  ],
+  "note": "Existing settings take precedence. Projects using vercel.ts must configure deployment settings there instead."
+}

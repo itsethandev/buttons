@@ -23,6 +23,7 @@ const SavedPlan = Schema.Struct({
       Schema.Struct({
         key: Schema.String,
         explicit: Schema.Boolean,
+        activatedBy: Schema.optionalKey(Schema.Array(Schema.String)),
         requiredBy: Schema.Array(Schema.String),
       }),
     ),

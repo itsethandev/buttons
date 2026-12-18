@@ -1,0 +1,28 @@
+{
+  "name": "Convex + Dependency Cruiser",
+  "description": "Exclude generated Convex modules from dependency analysis",
+  "hidden": true,
+  "activateWhen": {
+    "all": [
+      {
+        "selected": "convex"
+      },
+      {
+        "selected": "dependency-cruiser"
+      }
+    ]
+  },
+  "files": [
+    {
+      "source": "files/.dependency-cruiser.json",
+      "target": ".dependency-cruiser.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/options/exclude/path": {
+          "merge": "append-unique"
+        }
+      }
+    }
+  ]
+}

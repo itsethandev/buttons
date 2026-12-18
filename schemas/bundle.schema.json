@@ -8,6 +8,19 @@
     "note": { "type": "string", "pattern": "\\S" },
     "requires": { "type": "array", "items": { "type": "string" } },
     "hidden": { "type": "boolean" },
+    "activateWhen": {
+      "type": "object",
+      "properties": {
+        "all": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/selected" },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": ["all"],
+      "additionalProperties": false
+    },
     "files": {
       "type": "array",
       "items": {
@@ -40,6 +53,7 @@
           },
           "executable": { "type": "boolean" },
           "when": { "$ref": "#/$defs/when" },
+          "unlessExists": { "type": "string" },
           "ifExists": { "type": "boolean" },
           "unlessSelected": { "type": "string", "pattern": "\\S" }
         },
@@ -153,7 +167,41 @@
   "required": ["name", "description"],
   "additionalProperties": false,
   "$defs": {
+    "selected": {
+      "type": "object",
+      "properties": { "selected": { "type": "string" } },
+      "required": ["selected"],
+      "additionalProperties": false
+    },
+    "predicate": {
+      "oneOf": [
+        { "$ref": "#/$defs/selected" },
+        {
+          "type": "object",
+          "properties": { "notSelected": { "type": "string" } },
+          "required": ["notSelected"],
+          "additionalProperties": false
+        },
+        { "$ref": "#/$defs/answer" }
+      ]
+    },
+    "conditions": { "type": "array", "items": { "$ref": "#/$defs/predicate" }, "minItems": 1 },
     "when": {
+      "oneOf": [
+        { "$ref": "#/$defs/predicate" },
+        {
+          "type": "object",
+          "properties": {
+            "all": { "$ref": "#/$defs/conditions" },
+            "any": { "$ref": "#/$defs/conditions" }
+          },
+          "minProperties": 1,
+          "maxProperties": 1,
+          "additionalProperties": false
+        }
+      ]
+    },
+    "answer": {
       "type": "object",
       "properties": {
         "input": { "type": "string", "pattern": "\\S" },

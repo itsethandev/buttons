@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import type { BundleError } from "./bundle-errors.ts";
 import { checkPath, identifier, unique, validate, type Check, type Context } from "./bundle-io.ts";
 import { reference } from "./bundle-native.ts";
-import type { BundleDeclaration, FileDeclaration } from "./bundle-types.ts";
+import type { BundleDeclaration, BundleInfo, FileDeclaration } from "./bundle-types.ts";
 
 type Input = NonNullable<BundleDeclaration["inputs"]>[number];
 type CheckedDeclaration = {
@@ -162,6 +162,17 @@ export function checkDeclaration(
 }
 function* fileRules(ctx: Context, file: FileDeclaration, index: number) {
   const field = `files[${index}]`;
+  if (file.unlessExists !== undefined) {
+    yield checkPath(ctx, field, file.unlessExists);
+    yield validate(
+      ctx,
+      field,
+      file.operation === "compose" &&
+        file.defaultMode === "seed" &&
+        Object.keys(file.fields ?? {}).length === 0,
+      "unlessExists requires a seed-only composition",
+    );
+  }
   yield checkPath(ctx, `${field}.source`, file.source);
   yield checkPath(ctx, `${field}.target`, file.target.replaceAll(reference, "path"));
   yield validate(
@@ -214,4 +225,51 @@ function* fileRules(ctx: Context, file: FileDeclaration, index: number) {
       "Expected a safe JSON Pointer",
     );
   }
+}
+
+export function checkIntegrations(
+  bundles: ReadonlyMap<string, (CheckedDeclaration & { readonly info: BundleInfo }) | null>,
+  check: Check,
+): Effect.Effect<void, BundleError> {
+  return Effect.gen(function* () {
+    for (const bundle of bundles.values()) {
+      if (bundle === null) {
+        continue;
+      }
+      const { info, requires } = bundle;
+      const scope = { bundle: info.key, source: info.source };
+      const activation = info.declaration.activateWhen;
+      if (activation !== undefined) {
+        yield* check(
+          validate(
+            scope,
+            "activateWhen",
+            info.declaration.hidden === true && requires.length === 0,
+            "Integrations must be hidden and cannot require bundles",
+          ),
+        );
+        const ids = activation.all.map((item) => item.selected);
+        yield* check(unique(scope, "activateWhen", ids));
+        yield* check(
+          validate(
+            scope,
+            "activateWhen",
+            ids.every(
+              (id) =>
+                bundles.has(id) && bundles.get(id)?.info.declaration.activateWhen === undefined,
+            ),
+            "Activation requires ordinary bundles from the same source",
+          ),
+        );
+      }
+      yield* check(
+        validate(
+          scope,
+          "requires",
+          requires.every((id) => bundles.get(id)?.info.declaration.activateWhen === undefined),
+          "Cannot require an automatic integration",
+        ),
+      );
+    }
+  });
 }

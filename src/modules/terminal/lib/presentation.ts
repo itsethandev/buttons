@@ -158,6 +158,8 @@ function presentation(spinner: clack.SpinnerResult): SetupPresentation {
 function showNotice(notice: SetupNotice): void {
   if (notice.kind === "no-sources") {
     clack.outro("No policy sources configured. Run: buttons source add owner/repo");
+  } else if (notice.kind === "integration") {
+    clack.log.info(`Activated ${notice.bundle} for ${notice.parents.join(" + ")}`);
   } else if (notice.kind === "retired-selections") {
     clack.log.warn(
       `${notice.repository}: saved selections are missing or dependency-only: ${notice.ids.join(", ")}. Revise selections explicitly before proceeding.`,
@@ -177,9 +179,10 @@ export function showPlan(plan: ChangePlan, mode: "setup" | "result" = "result"):
   const details = [
     `Target: ${plan.snapshot.root}`,
     ...(plan.sources ?? []).map((source) => `Policy: ${source.repository}@${source.commit}`),
-    ...(plan.bundles ?? []).map(
-      (bundle) =>
-        `${bundle.explicit ? "Selected" : "Dependency"}: ${bundle.key}${bundle.requiredBy.length === 0 ? "" : `; required by ${bundle.requiredBy.join(", ")}`}`,
+    ...(plan.bundles ?? []).map((bundle) =>
+      bundle.activatedBy !== undefined
+        ? `Integration: ${bundle.key}; activated by ${bundle.activatedBy.join(" + ")}`
+        : `${bundle.explicit ? "Selected" : "Dependency"}: ${bundle.key}${bundle.requiredBy.length === 0 ? "" : `; required by ${bundle.requiredBy.join(", ")}`}`,
     ),
     ...files.map(
       (file) =>

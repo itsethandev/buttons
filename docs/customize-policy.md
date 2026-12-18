@@ -49,7 +49,23 @@ The [bundle schema](../schemas/bundle.schema.json) describes declaration fields.
 }
 ```
 
-`requires` contains IDs from the same source revision, not repository references. Selecting a bundle includes transitive requirements. Missing bundles and cycles fail planning. Set `hidden: true` for dependency-only bundles; they cannot be explicitly selected but appear with dependency explanations in the plan.
+`requires` contains IDs from the same source revision, not repository references. Selecting a bundle includes transitive requirements. Missing bundles and cycles fail planning. Set `hidden: true` to prevent explicit selection.
+
+### Automatic integrations
+
+Use an integration when a combination of bundles needs its own inputs, files or notes. For a single conditional contribution, use `when` in the bundle that owns it.
+
+```json
+{
+  "name": "Runtime on host",
+  "description": "Configure the selected deployment runtime",
+  "hidden": true,
+  "activateWhen": { "all": [{ "selected": "runtime" }, { "selected": "host" }] },
+  "note": "Check the runtime version before deploying."
+}
+```
+
+Buttons resolves explicit selections and their dependencies first. It activates each hidden integration whose listed parents are all present in that source. List each parent once. Integrations can reference their parents' inputs like direct requirements. They cannot declare requirements, be required, or activate other integrations. The plan names the parents. Saved selections omit integrations, but saved answers include their active inputs.
 
 Bundles declare policy tooling, not application libraries, frameworks, or compilers. Leave those prerequisites to the project. Extract shared bundles only for genuinely shared contributions.
 
@@ -330,6 +346,10 @@ To make individual `command-chain` steps conditional, use `stepWhen` on the fiel
 
 If all steps are inactive, the bundle omits the field.
 
-Set `ifExists: true` on a composed file to skip absent targets. Use `unlessSelected` with a source-local bundle ID to omit a file when another selected bundle supplies its own settings.
+Use `{"selected":"runtime"}` or `{"notSelected":"runtime"}` anywhere a `when` or `stepWhen` condition is accepted. Combine selection and answer predicates in a nonempty `all` or `any` array, for example `{"all":[{"selected":"runtime"},{"input":"enabled","equals":true}]}`. Groups cannot nest. The older file property `unlessSelected` is equivalent to `when` with `notSelected`.
+
+In text files, `@@runtime|selected@@` expands to `true` or `false`. In JSON or JSONC string values outside command chains, `@@runtime:directory|regex@@` escapes regular expression metacharacters in a path answer.
+
+Set `ifExists: true` on a composed file to skip absent targets. To skip a seed when an alternate project file exists, use `unlessExists: "settings.ts"` with `operation: "compose"`, `defaultMode: "seed"` and no field overrides. All contributions to that target must specify the same alternate path.
 
 `suggestFrom` reads a JSON Pointer from a project `json` or `jsonc` file. Add `ifPresent` to suggest a fixed value when the field exists, for example `"ifPresent": "build"` for `/references/0`. For a `choice` used only to seed a field, set `skipIfPresent` to a `{ "file": "...", "format": "json", "field": "/..." }` lookup. When the field exists and a suggestion is available, interactive setup accepts the suggestion without prompting. Headless plans always require explicit active answers.

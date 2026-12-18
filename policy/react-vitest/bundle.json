@@ -1,0 +1,29 @@
+{
+  "name": "React + Vitest",
+  "description": "Testing utilities for React + Vitest",
+  "hidden": true,
+  "activateWhen": {
+    "all": [
+      {
+        "selected": "react"
+      },
+      {
+        "selected": "vitest"
+      }
+    ]
+  },
+  "files": [
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json"
+    },
+    {
+      "source": "files/react.ts.template",
+      "target": "tests/setup/react.ts",
+      "operation": "seed"
+    }
+  ],
+  "note": "Put // @vitest-environment jsdom at the top of DOM tests and import tests/setup/react.ts using a relative path for DOM matchers and cleanup. Use *.test.tsx, *.integration.tsx or *.contract.tsx."
+}
