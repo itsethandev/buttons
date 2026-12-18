@@ -10,6 +10,10 @@
       "operation": "compose",
       "format": "json",
       "fields": {
+        "/options/tsConfig": {
+          "mode": "seed",
+          "when": { "input": "typescript:manage-tsconfig", "equals": true }
+        },
         "/forbidden": { "merge": "append-unique" },
         "/options/exclude/path": { "merge": "append-unique" }
       }

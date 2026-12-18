@@ -7,9 +7,10 @@ import { safePath } from "../../../portable-path.ts";
 import { commandSteps, fieldAt, pointerKeys } from "../documents.ts";
 import { BundleError } from "./bundle-errors.ts";
 import { compare } from "./bundle-io.ts";
-import { reference, segments } from "./bundle-native.ts";
+import { selectionReference, reference, segments } from "./bundle-native.ts";
 import type {
   Condition,
+  Predicate,
   BundleDeclaration,
   LoadedBundle,
   LoadedPolicy,
@@ -146,18 +147,43 @@ export function enumerateInputs(
   });
 }
 
-export function enabled(bundle: string, when: Condition | undefined, answers: Answers): boolean {
+function selected(policy: LoadedPolicy, key: string, id: string) {
+  return policy.bundles.some((bundle) => bundle.key === `${key.split(":")[0] ?? ""}:${id}`);
+}
+export function enabled(
+  bundle: string,
+  when: Condition | undefined,
+  answers: Answers,
+  policy: LoadedPolicy,
+): boolean {
   if (when === undefined) {
     return true;
   }
-  const [owner, id] = when.input.includes(":") ? when.input.split(":") : [undefined, when.input];
-  const key = owner === undefined ? bundle : `${bundle.slice(0, bundle.indexOf(":"))}:${owner}`;
-  const value = answerAt(answers, key, id ?? "");
-  return "contains" in when
-    ? typeof value === "object" && value.includes(when.contains)
-    : value === when.equals;
-}
+  function test(condition: Predicate) {
+    if ("selected" in condition) {
+      return selected(policy, bundle, condition.selected);
+    }
+    if ("notSelected" in condition) {
+      return !selected(policy, bundle, condition.notSelected);
+    }
+    const [owner, id] = condition.input.includes(":")
+      ? condition.input.split(":")
+      : [undefined, condition.input];
+    const key = owner === undefined ? bundle : `${bundle.slice(0, bundle.indexOf(":"))}:${owner}`;
+    const value = answerAt(answers, key, id ?? "");
+    return "contains" in condition
+      ? typeof value === "object" && value.includes(condition.contains)
+      : value === condition.equals;
+  }
 
+  if ("all" in when) {
+    return when.all.every(test);
+  }
+  if ("any" in when) {
+    return when.any.some(test);
+  }
+  return test(when);
+}
 /** Require explicit typed answers for exactly the selected declarations; return content without writing. */
 export function resolveInputs(
   policy: LoadedPolicy,
@@ -172,7 +198,7 @@ export function resolveInputs(
       Effect.mapError((cause) => new BundleError({ ...ctx, detail: cause.message })),
     );
     const declared = (yield* enumerateInputs(policy)).filter(({ bundle, input }) =>
-      enabled(bundle, input.when, answers),
+      enabled(bundle, input.when, answers, policy),
     );
     yield* validateSuppliedAnswers(policy, answers, declared);
     const bundles = yield* Effect.forEach(policy.bundles, (bundle) =>
@@ -256,7 +282,12 @@ function validateSuppliedAnswers(
   });
 }
 
-function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): NativeFile {
+function bindFile(
+  file: NativeFile,
+  bundle: LoadedBundle,
+  answers: Answers,
+  policy: LoadedPolicy,
+): NativeFile {
   const get = (_token: string, owner: string, id: string) => {
     const value = answerAt(answers, `${bundle.repository}:${owner}`, id);
     if (value === undefined) {
@@ -269,6 +300,9 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
       reference,
       (token: string, owner: string, id: string, encoding: string | undefined) => {
         const value = get(token, owner, id);
+        if (encoding === "|regex") {
+          return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        }
         return encoding === undefined ? String(value) : JSON.stringify(value);
       },
     );
@@ -277,11 +311,19 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
     throw new Error(`Unsafe target: ${path}`);
   }
   if (file.format === "text") {
-    return { ...file, path, content: expand(file.content) };
+    return {
+      ...file,
+      path,
+      content: expand(
+        file.content.replaceAll(selectionReference, (_token: string, id: string) =>
+          String(selected(policy, bundle.key, id)),
+        ),
+      ),
+    };
   }
   let content = file.content;
   const omitted = Object.entries(file.fields)
-    .filter(([, field]) => !enabled(bundle.key, field.when, answers))
+    .filter(([, field]) => !enabled(bundle.key, field.when, answers, policy))
     .map(([at]) => at);
   const fields = Object.fromEntries(
     Object.entries(file.fields).filter(
@@ -297,7 +339,7 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
     }
     const steps = commandSteps(fieldAt(file.value, at));
     assert(steps !== undefined);
-    const active = steps.filter((step) => enabled(bundle.key, stepWhen[step], answers));
+    const active = steps.filter((step) => enabled(bundle.key, stepWhen[step], answers, policy));
     if (active.length === 0) {
       delete fields[at];
     }
@@ -309,7 +351,7 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
   const edits = segments({ ...file, content }).map((segment) => {
     const [match] = segment.content.matchAll(reference);
     const value =
-      match?.[0] === segment.content
+      match?.[0] === segment.content && match[3] === undefined
         ? get(match[0], match[1] ?? "", match[2] ?? "")
         : expand(segment.content);
     return { offset: segment.offset, length: segment.length, content: JSON.stringify(value) };
@@ -319,7 +361,7 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
     if (
       "destination" in input &&
       input.destination.file === file.path &&
-      enabled(bundle.key, input.when, answers)
+      enabled(bundle.key, input.when, answers, policy)
     ) {
       content = applyEdits(
         content,
@@ -339,7 +381,7 @@ function bindBundle(bundle: LoadedBundle, answers: Answers, policy: LoadedPolicy
       const files = bundle.files.flatMap((file) => {
         const declaration = bundle.declaration.files?.find((item) => item.target === file.path);
         if (
-          !enabled(bundle.key, declaration?.when, answers) ||
+          !enabled(bundle.key, declaration?.when, answers, policy) ||
           policy.bundles.some(
             (other) =>
               other.repository === bundle.repository && other.id === declaration?.unlessSelected,
@@ -347,13 +389,13 @@ function bindBundle(bundle: LoadedBundle, answers: Answers, policy: LoadedPolicy
         ) {
           return [];
         }
-        return [bindFile(file, bundle, answers)];
+        return [bindFile(file, bundle, answers, policy)];
       });
       if (new Set(files.map((file) => file.path)).size !== files.length) {
         throw new Error("Duplicate resolved file target");
       }
       const notes = (bundle.declaration.notes ?? []).filter((note) =>
-        enabled(bundle.key, note.when, answers),
+        enabled(bundle.key, note.when, answers, policy),
       );
       return { ...bundle, files, declaration: { ...bundle.declaration, notes } };
     },

@@ -20,16 +20,17 @@ import {
   type Check,
   type Context,
 } from "./bundle-io.ts";
-import { reference, segments, nativeFiles } from "./bundle-native.ts";
+import { selectionReference, reference, segments, nativeFiles } from "./bundle-native.ts";
 import {
   BundleDeclaration,
   type BundleInfo,
   type LoadedPolicy,
   type NativeFile,
+  type Predicate,
   type PolicyCatalog,
   type PolicySelections,
 } from "./bundle-types.ts";
-import { checkDeclaration } from "./bundle-validation.ts";
+import { checkDeclaration, checkIntegrations } from "./bundle-validation.ts";
 
 function readBundle(ctx: Context, id: string, check: Check) {
   return Effect.gen(function* () {
@@ -89,6 +90,7 @@ function scanPolicy(ctx: Context, entries: readonly string[], check: Check) {
         bundles.set(id, null);
       }
     }
+    yield* checkIntegrations(bundles, check);
     return bundles;
   });
 }
@@ -180,7 +182,7 @@ function resolveBundles(
 }
 
 type Input = ScannedBundle["validInputs"][number];
-function matches(input: Input, condition: NonNullable<Input["when"]>) {
+function matches(input: Input, condition: Extract<Predicate, { input: string }>) {
   if ("contains" in condition) {
     return input.type === "multiselect" && input.options.includes(condition.contains);
   }
@@ -193,6 +195,7 @@ function checkConditions(
   { info, validInputs, validFiles }: ScannedBundle,
   lookup: (owner: string, id: string | undefined) => Input | undefined,
   check: Check,
+  catalog: ReadonlyMap<string, ScannedBundle | null>,
 ) {
   return Effect.gen(function* () {
     const ctx = { bundle: info.key, source: info.source };
@@ -208,22 +211,37 @@ function checkConditions(
       if (item.when === undefined) {
         continue;
       }
-      const [owner, id] = item.when.input.includes(":")
-        ? item.when.input.split(":")
-        : [info.id, item.when.input];
+      let conditions: readonly Predicate[];
+      if ("all" in item.when) {
+        conditions = item.when.all;
+      } else if ("any" in item.when) {
+        conditions = item.when.any;
+      } else {
+        conditions = [item.when];
+      }
+      for (const condition of conditions) {
+        const index = "prompt" in item ? validInputs.indexOf(item) : validInputs.length;
+        yield* check(checkPredicate(condition, index));
+      }
+    }
+    function checkPredicate(condition: Predicate, index: number) {
+      if (!("input" in condition)) {
+        const id = "selected" in condition ? condition.selected : condition.notSelected;
+        return validate(ctx, id, catalog.has(id), "Unknown source-local bundle in condition");
+      }
+      const [owner, id] = condition.input.includes(":")
+        ? condition.input.split(":")
+        : [info.id, condition.input];
       const input = lookup(owner ?? "", id);
-      const earlier =
-        owner !== info.id ||
-        !("prompt" in item) ||
-        validInputs.indexOf(input ?? item) < validInputs.indexOf(item);
-      const valid = input !== undefined && earlier && matches(input, item.when);
-      yield* check(
-        validate(
-          ctx,
-          item.when.input,
-          valid,
-          "Expected a matching condition on an earlier input or direct requirement",
-        ),
+      const valid =
+        input !== undefined &&
+        (owner !== info.id || validInputs.indexOf(input) < index) &&
+        matches(input, condition);
+      return validate(
+        ctx,
+        condition.input,
+        valid,
+        "Expected a matching condition on an earlier input or direct requirement",
       );
     }
   });
@@ -232,15 +250,18 @@ function validReference(
   input: Input | undefined,
   file: NativeFile,
   location: { target: boolean; command: boolean; whole: boolean },
-  encoded: boolean,
+  encoding: string | undefined,
 ) {
   if (input === undefined) {
     return false;
   }
   if (location.target) {
-    return !encoded && input.type === "path";
+    return encoding === undefined && input.type === "path";
   }
-  if (encoded) {
+  if (encoding === "|regex") {
+    return file.format !== "text" && !location.command && input.type === "path";
+  }
+  if (encoding !== undefined) {
     return file.format === "text" && file.operation === "seed" && !file.executable;
   }
   if (file.format === "text" || location.command) {
@@ -256,15 +277,24 @@ function loadFiles(
   return Effect.gen(function* () {
     const { info, validFiles, validInputs } = bundle;
     const loaded = yield* nativeFiles(info, validFiles, validInputs, check);
-    const allowed = [info.id, ...bundle.requires];
+    const allowed = [
+      info.id,
+      ...bundle.requires,
+      ...(info.declaration.activateWhen?.all.map((item) => item.selected) ?? []),
+    ];
     const ctx = { bundle: info.key, source: info.source };
     function lookup(owner: string, id: string | undefined) {
       return allowed.includes(owner)
         ? catalog.get(owner)?.validInputs.find((input) => input.id === id)
         : undefined;
     }
-    yield* checkConditions(bundle, lookup, check);
+    yield* checkConditions(bundle, lookup, check, catalog);
     for (const file of loaded.files) {
+      if (file.format === "text") {
+        for (const [token, id] of file.content.matchAll(selectionReference)) {
+          yield* check(validate(ctx, token, catalog.has(id ?? ""), "Unknown source-local bundle"));
+        }
+      }
       for (const { content, target, command } of [
         { content: file.path, target: true, command: false },
         ...segments(file).map((segment) => ({
@@ -276,7 +306,7 @@ function loadFiles(
         for (const [token, owner, id, encoding] of content.matchAll(reference)) {
           const input = lookup(owner ?? "", id);
           const location = { target, command: command === true, whole: content === token };
-          const valid = validReference(input, file, location, encoding !== undefined);
+          const valid = validReference(input, file, location, encoding);
           yield* check(
             validate(
               { ...ctx, source: file.source },
@@ -306,6 +336,16 @@ export function loadPolicy(
     const catalog = yield* scanPolicy(ctx, yield* directory(ctx), failFast);
     yield* unique(ctx, "bundles", selections);
     const selected = yield* resolveBundles(ctx, catalog, failFast, selections);
+    const active = new Set(selected.map((bundle) => bundle.info.id));
+    for (const candidate of catalog.values()) {
+      if (
+        candidate?.info.declaration.activateWhen?.all.every(({ selected: id }) =>
+          active.has(id),
+        ) === true
+      ) {
+        selected.push(candidate);
+      }
+    }
     const bundles = yield* Effect.forEach(selected, (bundle) =>
       loadFiles(bundle, catalog, failFast),
     );

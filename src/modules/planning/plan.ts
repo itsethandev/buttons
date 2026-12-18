@@ -36,6 +36,7 @@ export interface ChangePlan {
   readonly sources?: readonly { readonly repository: string; readonly commit: string }[];
   readonly bundles?: readonly {
     readonly key: string;
+    readonly activatedBy?: readonly string[];
     readonly explicit: boolean;
     readonly requiredBy: readonly string[];
   }[];

@@ -139,6 +139,7 @@ function addFile(files: Map<string, Contribution>, bundle: LoadedBundle, file: N
   const a = previous.file;
   const source = `${previous.owners.join(", ")} and ${bundle.key} (${file.source})`;
   if (
+    a.unlessExists !== file.unlessExists ||
     Boolean(a.ifExists) !== Boolean(file.ifExists) ||
     a.operation !== file.operation ||
     a.executable !== file.executable

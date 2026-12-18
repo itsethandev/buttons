@@ -1,0 +1,49 @@
+{
+  "name": "Convex on Vercel",
+  "description": "Deploy Convex alongside the Vercel application?",
+  "hidden": true,
+  "activateWhen": {
+    "all": [
+      {
+        "selected": "convex"
+      },
+      {
+        "selected": "vercel"
+      },
+      {
+        "selected": "typescript"
+      }
+    ]
+  },
+  "files": [
+    {
+      "source": "files/vercel.json",
+      "target": "vercel.json",
+      "operation": "compose",
+      "format": "json",
+      "defaultMode": "seed",
+      "unlessExists": "vercel.ts",
+      "when": {
+        "input": "enabled",
+        "equals": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "enabled",
+      "type": "boolean",
+      "prompt": "Deploy Convex alongside the Vercel application?",
+      "default": true
+    }
+  ],
+  "notes": [
+    {
+      "message": "Set CONVEX_DEPLOY_KEY in Vercel. Scope the production key to Production only. Use a separate preview key for isolated preview deployments. Verify the build script and any existing build command before deploying.",
+      "when": {
+        "input": "enabled",
+        "equals": true
+      }
+    }
+  ]
+}

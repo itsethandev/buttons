@@ -37,6 +37,7 @@ export interface SourceInspection extends SourceRevision {
     readonly inputs: NonNullable<BundleDeclaration["inputs"]>;
     readonly requires: readonly string[];
     readonly hidden: boolean;
+    readonly activateWhen?: BundleDeclaration["activateWhen"];
   }[];
 }
 
@@ -58,6 +59,7 @@ export function inspectSource(
         inputs: declaration.inputs ?? [],
         requires: declaration.requires ?? [],
         hidden: declaration.hidden ?? false,
+        activateWhen: declaration.activateWhen,
       })),
     };
   });

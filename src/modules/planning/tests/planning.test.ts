@@ -23,6 +23,36 @@ const content = (artifact: ChangePlan, relative: string) => {
   return Buffer.from(file.base64, "base64").toString();
 };
 const apply = (artifact: ChangePlan) => applyPlan(artifact, { approved: true });
+it.effect("an alternate config blocks seeds and invalidates plans made before it existed", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    yield* Effect.promise(async () => {
+      await f.add("extra");
+      await f.write("extra/files/settings.json", { value: true });
+      await f.add("extra", {
+        files: [
+          {
+            source: "files/settings.json",
+            target: "settings.json",
+            operation: "compose",
+            format: "json",
+            defaultMode: "seed",
+            unlessExists: "settings.ts",
+          },
+        ],
+      });
+    });
+    const loaded = yield* f.load(["extra"]);
+    const original = yield* plan(f.project, loaded);
+    assert.deepEqual(json(content(original, "settings.json")), { value: true });
+    yield* Effect.promise(() =>
+      fs.writeFile(path.join(f.project, "settings.ts"), "export default {};"),
+    );
+    yield* assertFails(apply(original), /changed since planning/);
+    const updated = yield* plan(f.project, loaded);
+    assert.equal(updated.files.find((file) => file.path === "settings.json")?.kind, "noop");
+  }),
+);
 const plan = Effect.fnUntraced(function* (
   project: string,
   policy: LoadedPolicy,

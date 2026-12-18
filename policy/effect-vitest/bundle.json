@@ -1,0 +1,24 @@
+{
+  "name": "Effect + Vitest",
+  "description": "Testing utilities for Effect + Vitest",
+  "hidden": true,
+  "activateWhen": {
+    "all": [
+      {
+        "selected": "effect"
+      },
+      {
+        "selected": "vitest"
+      }
+    ]
+  },
+  "files": [
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json"
+    }
+  ],
+  "note": "For Effect 4 tests, import it from @effect/vitest and use it.effect with an Effect program."
+}

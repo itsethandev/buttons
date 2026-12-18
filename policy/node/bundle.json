@@ -8,9 +8,13 @@
       "target": "@@typescript:config@@",
       "operation": "compose",
       "format": "jsonc",
-      "when": { "input": "typescript:manage-tsconfig", "equals": true },
-      "defaultMode": "seed",
-      "unlessSelected": "tanstack-start"
+      "when": {
+        "all": [
+          { "input": "typescript:manage-tsconfig", "equals": true },
+          { "notSelected": "tanstack-start" }
+        ]
+      },
+      "defaultMode": "seed"
     }
   ]
 }

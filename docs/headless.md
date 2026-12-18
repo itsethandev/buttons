@@ -8,7 +8,9 @@ Run from the target directory. No terminal or prompts are needed.
 npx --yes 'ItsEthanDev/buttons' source inspect author/policies --json
 ```
 
-The result contains the canonical repository identity, resolved commit, and bundle IDs, descriptions, visibility, dependencies, and input declarations. Repeat for each source. Hidden bundles are dependency-only and cannot be explicitly selected.
+The result contains the canonical repository identity, resolved commit, and bundle IDs, descriptions, visibility, dependencies, activation rules and input declarations. Repeat for each source. Omit hidden bundles from explicit selections.
+
+After resolving dependencies, check each [automatic integration](customize-policy.md#automatic-integrations). If every bundle in `activateWhen.all` is present in that source, supply the integration's active answers under its own ID. For example, selecting `bun` and `vercel` activates `bun-vercel`, so include `"bun-vercel": {"enabled": true}` in `answers` to seed the Bun runtime.
 
 ## Declare selections and answers
 

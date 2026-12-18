@@ -116,6 +116,7 @@ function readFile(info: BundleInfo, declaration: FileDeclaration, check: Check) 
     const content = yield* readText(ctx);
     const common = {
       ...(declaration.ifExists === true ? { ifExists: true } : {}),
+      ...(declaration.unlessExists === undefined ? {} : { unlessExists: declaration.unlessExists }),
       path: declaration.target,
       source,
       content,
@@ -228,7 +229,8 @@ export function nativeFiles(
   });
 }
 
-export const reference = /@@([a-z0-9-]+):([a-z0-9-]+)(\|json)?@@/g;
+export const selectionReference = /@@([a-z0-9-]+)\|selected@@/g;
+export const reference = /@@([a-z0-9-]+):([a-z0-9-]+)(\|json|\|regex)?@@/g;
 
 type Segment = Edit & { readonly command?: boolean };
 /** Validation and binding must see the same strings, including JSON escapes but not keys or comments. */

@@ -23,7 +23,13 @@ export function showSourceInspection(source: SourceInspection): void {
   }
   for (const bundle of source.bundles) {
     const name = stripVTControlCharacters(bundle.name);
-    console.log(`- ${bundle.id}: ${name}${bundle.hidden ? " (dependency only)" : ""}`);
+    const label =
+      bundle.activateWhen === undefined
+        ? name
+        : `${name} (automatic: ${bundle.activateWhen.all.map((item) => item.selected).join(" + ")})`;
+    console.log(
+      `- ${bundle.id}: ${label}${bundle.hidden && bundle.activateWhen === undefined ? " (dependency only)" : ""}`,
+    );
     console.log(`  ${stripVTControlCharacters(bundle.description)}`);
     if (bundle.requires.length > 0) {
       console.log(`  Requires: ${bundle.requires.join(", ")}`);

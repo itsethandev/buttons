@@ -119,7 +119,11 @@ function contributionState(
   }
   return Effect.succeed(prior?.file.operation === "replace" ? { kind: "absent" } : before);
 }
-function applicable(entry: Contribution | undefined, exists: boolean) {
+function applicable(entry: Contribution | undefined, exists: boolean, snapshot: TargetSnapshot) {
+  const guard = entry?.file.unlessExists;
+  if (guard !== undefined && snapshot.files[guard]?.kind !== "absent") {
+    return undefined;
+  }
   return entry?.file.ifExists === true && !exists ? undefined : entry;
 }
 function planFiles(
@@ -147,9 +151,9 @@ function planFiles(
       if (relative === selectionFilename) {
         continue;
       }
-      const current = applicable(selected.get(relative), before.kind === "file");
+      const current = applicable(selected.get(relative), before.kind === "file", snapshot);
       const owned = previous?.[relative];
-      const old = applicable(prior.get(relative), owned !== undefined);
+      const old = applicable(prior.get(relative), owned !== undefined, snapshot);
       const next: Record<string, Ownership> = {};
       const after = yield* contributionState(
         { relative, before, current, prior: old },
@@ -188,8 +192,11 @@ export function planProject(
     const previous = options.previousBundles ?? [];
     const currentFiles = yield* collectFiles(selected);
     const priorFiles = yield* collectFiles(previous);
+    const guards = [...currentFiles.values(), ...priorFiles.values()].flatMap(
+      ({ file }) => file.unlessExists ?? [],
+    );
     const paths = [
-      ...new Set([selectionFilename, ...currentFiles.keys(), ...priorFiles.keys()]),
+      ...new Set([selectionFilename, ...guards, ...currentFiles.keys(), ...priorFiles.keys()]),
     ].toSorted();
     const snapshot = yield* readTargetSnapshot(projectRoot, paths);
     const files = yield* planFiles(snapshot, currentFiles, priorFiles, {
@@ -201,6 +208,9 @@ export function planProject(
       .map(({ repository, commit }) => ({ repository, commit }));
     const bundles = selected.map((bundle) => ({
       key: bundle.key,
+      ...(bundle.declaration.activateWhen === undefined
+        ? {}
+        : { activatedBy: bundle.declaration.activateWhen.all.map((item) => item.selected) }),
       explicit:
         resolved.policy.sources
           .find((source) => source.repository === bundle.repository)

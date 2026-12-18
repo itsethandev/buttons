@@ -6,9 +6,18 @@ const Text = Schema.String.check(
   Schema.makeFilter((value) => value.trim().length > 0 || "Must not be blank"),
 );
 const InputValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
-const When = Schema.Union([
+const Selected = Schema.Struct({ selected: Text });
+const Predicate = Schema.Union([
+  Selected,
+  Schema.Struct({ notSelected: Text }),
   Schema.Struct({ input: Text, equals: InputValue }),
   Schema.Struct({ input: Text, contains: Text }),
+]);
+export type Predicate = typeof Predicate.Type;
+const When = Schema.Union([
+  Predicate,
+  Schema.Struct({ all: Schema.NonEmptyArray(Predicate) }),
+  Schema.Struct({ any: Schema.NonEmptyArray(Predicate) }),
 ]);
 export type Condition = typeof When.Type;
 const Lookup = Schema.Struct({
@@ -36,6 +45,7 @@ const FieldDeclaration = Schema.Struct({
 export const FileDeclaration = Schema.Struct({
   when: Schema.optionalKey(When),
   ifExists: Schema.optionalKey(Schema.Boolean),
+  unlessExists: Schema.optionalKey(Text),
   unlessSelected: Schema.optionalKey(Text),
   source: Text,
   target: Text,
@@ -55,6 +65,7 @@ export const BundleDeclaration = Schema.Struct({
   note: Schema.optionalKey(Text),
   requires: Schema.optionalKey(Schema.Array(Text)),
   hidden: Schema.optionalKey(Schema.Boolean),
+  activateWhen: Schema.optionalKey(Schema.Struct({ all: Schema.NonEmptyArray(Selected) })),
   files: Schema.optionalKey(Schema.Array(FileDeclaration)),
   inputs: Schema.optionalKey(
     Schema.Array(
@@ -119,6 +130,7 @@ export interface PolicyCatalog {
 export type PolicySelections = readonly string[];
 export type NativeFile = {
   readonly ifExists?: boolean;
+  readonly unlessExists?: string;
   readonly path: string;
   readonly source: string;
   readonly content: string;

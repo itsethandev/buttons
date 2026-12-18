@@ -29,9 +29,9 @@ jobs:
           version: ${{ steps.manager.outputs.version }}
           run_install: false
       - uses: oven-sh/setup-bun@v2
-        if: steps.manager.outputs.name == 'bun'
+        if: steps.manager.outputs.name == 'bun' || @@bun|selected@@
         with:
-          bun-version: ${{ steps.manager.outputs.version }}
+          bun-version: ${{ steps.manager.outputs.name == 'bun' && steps.manager.outputs.version || 'latest' }}
       - name: Install npm or Yarn
         if: steps.manager.outputs.name == 'npm' || steps.manager.outputs.name == 'yarn'
         env:
