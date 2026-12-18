@@ -5,7 +5,16 @@ import { visit as visitJson, type Edit } from "jsonc-parser";
 
 import { canonical, commandSteps, isArray, isObject } from "../documents.ts";
 import type { BundleError } from "./bundle-errors.ts";
-import { directory, json, readText, validate, type Check, type Context } from "./bundle-io.ts";
+import {
+  checkPath,
+  directory,
+  json,
+  readText,
+  unique,
+  validate,
+  type Check,
+  type Context,
+} from "./bundle-io.ts";
 import type {
   BundleInfo,
   FileDeclaration,
@@ -115,6 +124,10 @@ function readFile(info: BundleInfo, declaration: FileDeclaration, check: Check) 
     }
     const content = yield* readText(ctx);
     const common = {
+      ...(declaration.when === undefined ? {} : { when: declaration.when }),
+      ...(declaration.unlessSelected === undefined
+        ? {}
+        : { unlessSelected: declaration.unlessSelected }),
       ...(declaration.ifExists === true ? { ifExists: true } : {}),
       ...(declaration.unlessExists === undefined ? {} : { unlessExists: declaration.unlessExists }),
       path: declaration.target,
@@ -170,6 +183,52 @@ function checkDestination(info: BundleInfo, files: readonly NativeFile[], input:
     return undefined;
   });
 }
+function readGuide(
+  info: BundleInfo,
+  guide: NonNullable<BundleInfo["declaration"]["guides"]>[number],
+  check: Check,
+) {
+  return Effect.gen(function* () {
+    const ctx = { bundle: info.key, source: info.source };
+    yield* checkPath(ctx, "guides.source", guide.source);
+    yield* validate(
+      ctx,
+      "guides.source",
+      /^guides\/[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(guide.source),
+      "Expected guides/<lowercase-hyphenated-name>.md",
+    );
+    const target = `.buttons/guides/${info.repository}/${info.id}/${guide.source.slice("guides/".length)}`;
+    const file = yield* readFile(info, { ...guide, target, operation: "replace" }, check);
+    const guideTitle = /^#[ \t]+(.+)/.exec(file.content.trimStart())?.[1]?.trim() ?? "";
+    yield* validate(
+      ctx,
+      guide.source,
+      guideTitle.length > 0 && !guideTitle.includes("@@"),
+      "Start the guide with a static # Title",
+    );
+    return { ...file, guideTitle };
+  });
+}
+function readGuides(info: BundleInfo, check: Check) {
+  return Effect.gen(function* () {
+    const guides = info.declaration.guides ?? [];
+    yield* check(
+      unique(
+        { bundle: info.key, source: info.source },
+        "guides.source",
+        guides.map((guide) => guide.source),
+      ),
+    );
+    const files: NativeFile[] = [];
+    for (const guide of guides) {
+      const file = yield* check(readGuide(info, guide, check));
+      if (file !== undefined) {
+        files.push(file);
+      }
+    }
+    return files;
+  });
+}
 /** Load explicitly declared UTF-8 contributions and validate their input destinations. */
 export function nativeFiles(
   info: BundleInfo,
@@ -185,6 +244,7 @@ export function nativeFiles(
         files.push(file);
       }
     }
+    files.push(...(yield* readGuides(info, check)));
     const destinations: FieldInput[] = [];
     for (const item of inputs) {
       if (!("destination" in item)) {

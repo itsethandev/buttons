@@ -69,7 +69,31 @@ Buttons resolves explicit selections and their dependencies first. It activates 
 
 Bundles declare policy tooling, not application libraries, frameworks, or compilers. Leave those prerequisites to the project. Extract shared bundles only for genuinely shared contributions.
 
-Bundle directories contain only `bundle.json` and `files/`. No executable installers, symlinks, or code evaluation are supported. Package scripts are declared contributions and may execute later through the project's normal package-manager lifecycle; disclose their purpose in the bundle description.
+Bundle directories contain only `bundle.json`, `files/` and `guides/`. No executable installers, symlinks, or code evaluation are supported. Package scripts are declared contributions and may execute later through the project's normal package-manager lifecycle; disclose their purpose in the bundle description.
+
+### Convention guides
+
+Use a guide to show how to follow a convention the bundle establishes. Name the relevant rule, file or script and demonstrate it with a project path or example. Leave framework tutorials to upstream documentation and general engineering advice to agent skills.
+
+Declare each guide in `bundle.json`. Omit `when` to include it whenever the bundle is active.
+
+```json
+{
+  "name": "Module boundaries",
+  "description": "Show how callers use module entry points.",
+  "requires": ["architecture"],
+  "guides": [
+    { "source": "guides/imports.md" },
+    { "source": "guides/module-tests.md", "when": { "selected": "testing" } }
+  ]
+}
+```
+
+Use a lowercase hyphenated Markdown filename directly under `guides/`. Start the file with a static `# Title` for the index. The body can reference `choice` and `path` answers with `@@bundle:input@@` under the same dependency rules as file contributions. Guard uses of conditional answers with `when`.
+
+Buttons installs each active guide at `.buttons/guides/<owner>/<repo>/<bundle>/<filename>` and links it from `.buttons/README.md`. Both use `replace` ownership. Removing the last active guide also removes the index. Ordinary `files` contributions can still target `.buttons/` and follow the usual conflict rules.
+
+Successful runs with active guides include one completion note with `bundle: "buttons"` suggesting a link for `AGENTS.md` or `CONTRIBUTING.md`. Buttons leaves adding that link to the project.
 
 ### Completion notes
 

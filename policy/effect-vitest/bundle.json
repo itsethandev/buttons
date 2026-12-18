@@ -12,6 +12,7 @@
       }
     ]
   },
+  "guides": [{ "source": "guides/effect-tests.md" }],
   "files": [
     {
       "source": "files/package.json",

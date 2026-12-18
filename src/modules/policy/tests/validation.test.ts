@@ -8,6 +8,29 @@ import { Effect } from "effect";
 import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { validatePolicy } from "../index.ts";
 
+it.effect("validate checks guide sources, titles and conditions even on hidden bundles", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    yield* Effect.promise(async () => {
+      await f.add("extra", {
+        name: "Extra",
+        hidden: true,
+        guides: [
+          { source: "guides/../bundle.json" },
+          { source: "guides/example.md", when: { selected: "missing" } },
+          { source: "guides/example.md" },
+        ],
+      });
+      await f.write("extra/guides/example.md", "No heading");
+    });
+    const issues = (yield* validatePolicy(f.policy)).map((issue) => issue.message).join("\n");
+    assert.match(issues, /safe target-relative/);
+    assert.match(issues, /static # Title/);
+    assert.match(issues, /Unknown source-local bundle/);
+    assert.match(issues, /Duplicate/);
+  }),
+);
+
 it.effect(
   "local validation reports independent failures without blaming blocked checks",
   Effect.fnUntraced(function* (t: TestContext) {

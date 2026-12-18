@@ -53,8 +53,8 @@ function readBundle(ctx: Context, id: string, check: Check) {
       validate(
         { ...context, source: dir },
         "$",
-        children.every((child) => child === "bundle.json" || child === "files"),
-        "Bundle directories contain only bundle.json and files/; remove other entries (including installers)",
+        children.every((child) => ["bundle.json", "files", "guides"].includes(child)),
+        "Bundle directories contain only bundle.json, files/ and guides/; remove other entries (including installers)",
       ),
     );
     const declaration = yield* decode(
@@ -204,6 +204,7 @@ function checkConditions(
     for (const item of [
       ...validInputs,
       ...validFiles,
+      ...(info.declaration.guides ?? []),
       ...fields,
       ...steps.map((when) => ({ when })),
       ...(info.declaration.notes ?? []),
@@ -264,10 +265,13 @@ function validReference(
   if (encoding !== undefined) {
     return file.format === "text" && file.operation === "seed" && !file.executable;
   }
-  if (file.format === "text" || location.command) {
-    return input.type === "choice";
+  if (input.type === "choice") {
+    return true;
   }
-  return location.whole || input.type === "choice" || input.type === "path";
+  if (file.format === "text") {
+    return file.guideTitle !== undefined && input.type === "path";
+  }
+  return !location.command && (location.whole || input.type === "path");
 }
 function loadFiles(
   bundle: ScannedBundle,

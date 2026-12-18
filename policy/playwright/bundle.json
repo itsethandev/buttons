@@ -24,6 +24,7 @@
     }
   ],
   "requires": ["typescript"],
+  "guides": [{ "source": "guides/browser-tests.md" }],
   "files": [
     {
       "source": "files/playwright.config.ts.template",

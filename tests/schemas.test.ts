@@ -41,6 +41,7 @@ it.effect(
         name: "Checks",
         description: "Example policy",
         requires: ["shared"],
+        guides: [{ source: "guides/imports.md", when: { selected: "shared" } }],
         files: [
           {
             source: "files/config.json",
@@ -52,6 +53,10 @@ it.effect(
         ],
       };
       assert.equal(bundle(declaration), true, ajv.errorsText(bundle.errors));
+      assert.equal(
+        bundle({ ...declaration, guides: [{ source: "guides/imports.md", target: "README.md" }] }),
+        false,
+      );
       for (const options of [
         { arrays: { "/ignores": "append-unique" } },
         { replaces: { "/ignores": "base" } },

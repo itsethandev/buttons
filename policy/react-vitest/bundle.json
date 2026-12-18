@@ -12,6 +12,7 @@
       }
     ]
   },
+  "guides": [{ "source": "guides/component-tests.md" }],
   "files": [
     {
       "source": "files/package.json",

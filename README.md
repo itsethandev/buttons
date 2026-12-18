@@ -23,6 +23,8 @@ Choose bundles with Space and Enter. Sources contain ordinary bundles under `pol
 
 Setup saves source identities, exact policy commits, explicit bundle selections, non-secret answers, and ownership of merged items in `.buttons.json`. Commit this file for pinned reruns. Deleting it does not remove previously generated files or scripts.
 
+If your bundles include guides, start at `.buttons/README.md`. Commit the index and guides with `.buttons.json` so contributors and agents can read them without running Buttons. Setup restores deleted guides and updates them when the selected policies change.
+
 ## Rerun, update, or remove
 
 ```sh

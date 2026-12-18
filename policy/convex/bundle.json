@@ -2,6 +2,7 @@
   "name": "Convex",
   "description": "Access control, bounded queries, and Convex best practices",
   "requires": ["typescript"],
+  "guides": [{ "source": "guides/environment-variables.md" }],
   "files": [
     {
       "source": "files/.oxfmtrc.json",

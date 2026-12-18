@@ -2,6 +2,14 @@
   "name": "Vitest",
   "description": "Unit tests, optional integration and contract suites, and V8 coverage",
   "requires": ["typescript"],
+  "guides": [
+    { "source": "guides/unit-tests.md" },
+    {
+      "source": "guides/integration-tests.md",
+      "when": { "input": "extras", "contains": "integration" }
+    },
+    { "source": "guides/contract-tests.md", "when": { "input": "extras", "contains": "contract" } }
+  ],
   "inputs": [
     {
       "id": "extras",

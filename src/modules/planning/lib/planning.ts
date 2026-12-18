@@ -223,15 +223,24 @@ export function planProject(
         )
         .map((other) => other.key),
     }));
+    const notes = selected.flatMap(({ key, declaration }) =>
+      [
+        ...(declaration.note !== undefined ? [{ message: declaration.note }] : []),
+        ...(declaration.notes ?? []),
+      ].map(({ message }) => ({ bundle: key, name: declaration.name, message })),
+    );
+    if (selected.some((bundle) => bundle.files.some((file) => file.guideTitle !== undefined))) {
+      notes.push({
+        bundle: "buttons",
+        name: "Project conventions",
+        message:
+          "Commit .buttons/ alongside .buttons.json. Consider adding this line to AGENTS.md or CONTRIBUTING.md:\n\nBefore introducing a new pattern, consult the relevant guides in [.buttons/README.md](.buttons/README.md).",
+      });
+    }
     return {
       sources,
       bundles,
-      notes: selected.flatMap(({ key, declaration }) =>
-        [
-          ...(declaration.note !== undefined ? [{ message: declaration.note }] : []),
-          ...(declaration.notes ?? []),
-        ].map(({ message }) => ({ bundle: key, name: declaration.name, message })),
-      ),
+      notes,
       snapshot,
       files,
       requiresConfirmation: files.some((file) => file.conflict),
