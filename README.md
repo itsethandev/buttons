@@ -60,10 +60,10 @@ Set up policies from ItsEthanDev/buttons in this project.
    https://github.com/ItsEthanDev/buttons/blob/main/README.md
    https://github.com/ItsEthanDev/buttons/blob/main/docs/headless.md
 2. Run `buttons source inspect <owner/repo> --json` as documented in the headless guide to discover available bundles and required inputs. Use the exact commit returned for each source.
-3. Inspect this project's code, dependencies, and existing configuration to determine which bundles apply. Ask me about anything you cannot determine.
+3. Inspect the project's contribution guidance, package manager, scripts, configs and .buttons.json. Match bundles to the existing stack. Preserve equivalent checks and local exceptions. Ask before migrating established conventions or updating a pinned revision.
 4. Explain the available automations and ask which ones I want. Ask for any required setup inputs you cannot infer. Do not supply secrets as answers.
-5. Create and review a combined setup plan, then apply the approved artifact using the documented headless workflow.
-6. After setup succeeds, ask whether I want you to format the project and fix lint errors according to the newly added policies. Wait for my approval before making those fixes.
+5. Create a combined plan using the documented headless workflow. Review overlapping scripts, file replacements and removals with me. Apply only the approved plan.
+6. Review the diff, including .buttons.json and any generated guides. If dependencies changed, install them using the project's normal workflow and review the lockfile. Verify the configured checks and report failures. Ask before reformatting or fixing unrelated code.
 ```
 
 ## Develop

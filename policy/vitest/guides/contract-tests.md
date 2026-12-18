@@ -1,6 +1,6 @@
 # Include contract tests in CI
 
-Use `*.contract.ts` or `*.contract.tsx` for the suite configured in `vitest.contract.config.ts`. For example, `checkout.contract.ts` checks the fields exposed to a checkout client:
+`vitest.contract.config.ts` selects `**/*.contract.test.{ts,tsx}`. For example, `checkout.contract.test.ts` checks the fields exposed to a checkout client:
 
 ```ts
 import { expect, it } from "vitest";
@@ -13,3 +13,5 @@ it("returns shipping and total in cents", () => {
 ```
 
 Run `@@typescript:script-runner@@ test:contract` locally. `check:ci` and `test:all` include this suite; `test` does not. An empty contract suite fails CI.
+
+If your project still uses `*.contract.ts`, [update the unit exclusions](unit-tests.md#updating-an-existing-project) before changing the contract config and filenames.
