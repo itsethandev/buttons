@@ -5,12 +5,11 @@ import type { SourceRevision } from "../../sources/index.ts";
 const Text = Schema.String.check(
   Schema.makeFilter((value) => value.trim().length > 0 || "Must not be blank"),
 );
-const Strings = Schema.Record(Schema.String, Text);
 const InputValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
 const FieldMode = Schema.Literals(["seed", "replace"]);
 const FieldDeclaration = Schema.Struct({
   mode: Schema.optionalKey(FieldMode),
-  merge: Schema.optionalKey(Schema.Literal("append-unique")),
+  merge: Schema.optionalKey(Schema.Literals(["append-unique", "command-chain"])),
   replaces: Schema.optionalKey(Text),
 });
 export const FileDeclaration = Schema.Struct({
@@ -30,14 +29,6 @@ export const BundleDeclaration = Schema.Struct({
   requires: Schema.optionalKey(Schema.Array(Text)),
   hidden: Schema.optionalKey(Schema.Boolean),
   files: Schema.optionalKey(Schema.Array(FileDeclaration)),
-  scripts: Schema.optionalKey(
-    Schema.Record(
-      Schema.String,
-      Schema.Union([Text, Schema.Struct({ command: Text, replaces: Text })]),
-    ),
-  ),
-  dependencies: Schema.optionalKey(Strings),
-  devDependencies: Schema.optionalKey(Strings),
   inputs: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

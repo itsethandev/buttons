@@ -13,3 +13,7 @@ export class PlanError extends Schema.TaggedError<PlanError, { readonly brand: u
     return `${this.source}: ${this.field}: ${this.detail}`;
   }
 }
+
+export function conflict(source: string, at: string, detail: string): never {
+  throw new PlanError({ source, field: at, detail });
+}

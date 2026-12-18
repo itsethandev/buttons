@@ -51,7 +51,7 @@ The [bundle schema](../schemas/bundle.schema.json) describes declaration fields.
 
 `requires` contains IDs from the same source revision, not repository references. Selecting a bundle includes transitive requirements. Missing bundles and cycles fail planning. Set `hidden: true` for dependency-only bundles; they cannot be explicitly selected but appear with dependency explanations in the plan.
 
-Bundles install policy tooling, not application libraries, frameworks, or compilers. Leave those prerequisites to the project. Extract shared bundles only for genuinely shared contributions.
+Bundles declare policy tooling, not application libraries, frameworks, or compilers. Leave those prerequisites to the project. Extract shared bundles only for genuinely shared contributions.
 
 Bundle directories contain only `bundle.json` and `files/`. No executable installers, symlinks, or code evaluation are supported. Package scripts are declared contributions and may execute later through the project's normal package-manager lifecycle; disclose their purpose in the bundle description.
 
@@ -81,7 +81,7 @@ Every file contribution declares `source`, `target`, and `operation`:
 | `replace` | Write the complete declared file                   | Propose deleting it if no selected bundle supplies it           |
 | `compose` | Combine declared JSON fields using the rules below | Remove managed contributions; leave seeded and unrelated fields |
 
-`source` must be under the bundle's `files/`; `target` is relative to the target project. Paths must not escape the project or traverse `.git`, `node_modules`, or symlinks. Root `package.json` and `.buttons.json` use dedicated contracts and cannot be file targets. Set `executable: true` when the output needs executable permissions; source-file mode is not an ownership declaration.
+`source` must be under the bundle's `files/`; `target` is relative to the target project. Paths must not escape the project or traverse `.git`, `node_modules`, or symlinks. Buttons reserves the root `.buttons.json` for saved state. Set `executable: true` when the output needs executable permissions; source-file mode is not an ownership declaration.
 
 For typed inputs or composition, declare `format: "json"` or `"jsonc"`. Composition requires an object document. Seed/replace can write other UTF-8 formats, including Markdown, YAML, shell hooks, and extensionless files. The CLI does not infer behavior from filenames.
 
@@ -137,7 +137,7 @@ Declare array behavior in the same field object:
 
 `append-unique` requires `replace` mode, whether explicit or inherited. It makes the bundle's array items the managed scope, not the whole array. Unrelated project items remain; policy updates remove prior contributed items and append current items. Existing non-array project values cause a conflict.
 
-Items append in deterministic dependency-first, then source-qualified lexical bundle order, removing exact duplicates. Bundles contributing to the same array must declare the same merge and mode. Bundles contributing only other fields do not repeat that declaration.
+Items append in deterministic dependency-first, then source-qualified lexical bundle order, skipping exact duplicates of existing items. Bundles contributing to the same array must declare the same merge and mode. Bundles contributing only other fields do not repeat that declaration.
 
 Arrays are atomic unless a merge is declared on the array or a field is declared inside it. A pointer through an array makes that array compose by fixed position, not concatenation. Contributions must have matching lengths, and shared values at each position must be compatible. Existing non-array project values cause a conflict. Undeclared nested arrays remain atomic. Do not declare indexed fields inside an `append-unique` array: its item positions change during composition.
 
@@ -161,7 +161,7 @@ Its native configuration supplies:
 
 Another bundle can contribute different allowed names with the same declaration and severity. Project-added names and unrelated options remain intact. Updates and removal subtract managed names without shifting tuple positions; positions needed to retain remaining content keep their existing surrounding values.
 
-Prior pinned declarations and saved answers identify managed fields and array items to remove before recomposition. This is not a historical output baseline: direct edits to managed fields may be removed, while seeded and unrelated fields/items remain. JSON comments and formatting are not preserved when composition changes values.
+Buttons records the items it added in `.buttons.json` by their positions in the pinned policy contribution, independent of their positions in the project. Updates withdraw these items before adding missing ones. Pre-existing matches remain project-owned. Duplicating a managed item makes removal ambiguous and blocks planning. Buttons removes empty merged fields and parent containers only if it created them. Composition preserves unrelated values, but rewriting a document loses comments and formatting.
 
 ### Explicit field replacement
 
@@ -188,26 +188,36 @@ The target is a stable source-local bundle ID, not display text. Require the tar
 
 Overlapping complete-file operations must be compatible and identical, including seeds even when the target already exists. Different operations, composition declarations, case aliases, and file/directory destination overlaps fail before application.
 
-## Contribute dependencies and scripts
+### Command chains
 
-Use `dependencies`, `devDependencies`, and `scripts` in `bundle.json`, not a complete package manifest. Unrelated package fields and scripts remain intact. Identical dependency requirements coalesce; different strings fail without version-range resolution. If the same requirement appears in both dependency sections across bundles, the production section wins. These rules govern bundle contributions; existing project values at contributed package keys are replaced through the reviewed plan.
-
-A script string contributes a command. Commands run in deterministic dependency-first order, with unrelated bundles ordered by source-qualified ID; exact duplicates coalesce. Existing project commands run before policy commands. Generated `buttons:<script>` helpers and recognizable public wrappers let reruns replace policy commands without tracking their previous contents. That helper namespace is reserved. Edited wrappers that cannot be recognized fail rather than trigger a shell rewrite.
-
-Replace one source-local bundle's ordinary command without adding a second pass:
+Use `command-chain` on a string field in `replace` mode. For example, declare this file contribution:
 
 ```json
 {
-  "scripts": {
-    "lint": {
-      "command": "alternate-linter .",
-      "replaces": "typescript"
-    }
+  "source": "files/package.json",
+  "target": "package.json",
+  "operation": "compose",
+  "format": "json",
+  "fields": {
+    "/scripts/check": { "merge": "command-chain" }
   }
 }
 ```
 
-The selected target must supply an ordinary string for that script. Replacement keeps its target's position; chains and cross-source replacements are unsupported. Identical replacements coalesce, conflicting replacements fail, and deselection restores the target command. Other bundles' commands and unrelated project scripts remain intact. Scripts require POSIX `/bin/sh`.
+Supply the fragment in `files/package.json`:
+
+```json
+{
+  "scripts": { "check": "oxlint && oxfmt --check" },
+  "devDependencies": { "oxlint": "1.90.0", "oxfmt": "0.75.0" }
+}
+```
+
+If `check` already contains `tsc && oxlint`, the result is `tsc && oxlint && oxfmt --check`. Removing the bundle leaves `tsc && oxlint`. Dependency versions are ordinary managed fields. Buttons never runs the commands or installs packages.
+
+Each step is a plain invocation. Use letters, digits, `_`, `.`, `/`, `:`, `@`, `+` or `-` in command names and arguments, and `=` in arguments. Separate steps with `&&`. Use a script file for quoting, expansion, pipes, redirection, comments or shell control flow. The target runner must support `&&` and the commands themselves.
+
+As with arrays, project steps come first and bundles append missing steps in dependency order. A chain that cannot retain its declared order, repeats a step, or uses unsupported syntax blocks planning. Use `replaces` alongside `merge` to substitute a bundle's chain at its original position.
 
 ## Declare typed inputs
 

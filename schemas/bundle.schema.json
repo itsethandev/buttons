@@ -51,7 +51,7 @@
               "type": "object",
               "properties": {
                 "mode": { "type": "string", "enum": ["seed", "replace"] },
-                "merge": { "type": "string", "enum": ["append-unique"] },
+                "merge": { "type": "string", "enum": ["append-unique", "command-chain"] },
                 "replaces": { "type": "string" }
               },
               "additionalProperties": false
@@ -63,41 +63,6 @@
         },
         "required": ["source", "target", "operation"],
         "additionalProperties": false
-      }
-    },
-    "scripts": {
-      "type": "object",
-      "additionalProperties": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "command": {
-                "type": "string"
-              },
-              "replaces": {
-                "type": "string"
-              }
-            },
-            "required": ["command", "replaces"],
-            "additionalProperties": false
-          }
-        ]
-      }
-    },
-    "dependencies": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "string"
-      }
-    },
-    "devDependencies": {
-      "type": "object",
-      "additionalProperties": {
-        "type": "string"
       }
     },
     "inputs": {

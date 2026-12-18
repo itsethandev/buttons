@@ -1,9 +1,6 @@
 {
   "name": "Convex",
   "description": "Access control, bounded queries, and Convex best practices",
-  "devDependencies": {
-    "@convex-dev/eslint-plugin": "5.0.1"
-  },
   "requires": ["typescript"],
   "files": [
     {
@@ -26,6 +23,12 @@
         "/ignorePatterns": { "merge": "append-unique" },
         "/rules/no-underscore-dangle/1/allow": { "merge": "append-unique" }
       }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json"
     }
   ]
 }

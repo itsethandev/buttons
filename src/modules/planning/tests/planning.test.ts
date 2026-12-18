@@ -9,24 +9,27 @@ import { assertFails, json } from "../../../../tests/shared/assertions.ts";
 import { manifest, defined } from "../../../../tests/shared/assertions.ts";
 import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
 import { applyPlan } from "../../application/index.ts";
-import { loadPolicy, resolveInputs, type LoadedPolicy } from "../../policy/index.ts";
+import {
+  loadPreviousIntent,
+  loadPolicy,
+  resolveInputs,
+  type LoadedPolicy,
+} from "../../policy/index.ts";
 import { planProject, type ChangePlan } from "../index.ts";
-const dependencies = {
-  install: () => Effect.void,
-};
+
 const content = (artifact: ChangePlan, relative: string) => {
   const file = artifact.files.find((candidate) => candidate.path === relative)?.after;
   assert.ok(file?.kind === "file");
   return Buffer.from(file.base64, "base64").toString();
 };
-const apply = (artifact: ChangePlan) => applyPlan(artifact, { approved: true, dependencies });
+const apply = (artifact: ChangePlan) => applyPlan(artifact, { approved: true });
 const plan = Effect.fnUntraced(function* (
   project: string,
   policy: LoadedPolicy,
   prior?: LoadedPolicy,
 ) {
   return yield* planProject(project, yield* resolveInputs(policy, {}), {
-    manager: "npm",
+    managed: (yield* loadPreviousIntent(project))?.managed,
     previousBundles: prior?.bundles ?? [],
   });
 });
@@ -142,7 +145,7 @@ it.effect(
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));
     yield* Effect.promise(() =>
-      f.add("base", {
+      f.write("base/files/package.json", {
         scripts: { check: "echo old", retired: "echo retired" },
         devDependencies: { old: "1" },
       }),
@@ -150,7 +153,10 @@ it.effect(
     const old = yield* f.load();
     yield* apply(yield* plan(f.project, old));
     yield* Effect.promise(() =>
-      f.add("base", { scripts: { check: "echo new" }, devDependencies: { current: "2" } }),
+      f.write("base/files/package.json", {
+        scripts: { check: "echo new" },
+        devDependencies: { current: "2" },
+      }),
     );
     const current = yield* f.load();
     const next = yield* plan(f.project, current, old);
@@ -158,14 +164,16 @@ it.effect(
     assert.equal(pkg.devDependencies.old, undefined);
     assert.equal(pkg.devDependencies.current, "2");
     assert.equal(pkg.scripts.retired, undefined);
-    assert.match(defined(pkg.scripts["buttons:check"]), /echo new/);
+    assert.match(defined(pkg.scripts.check), /echo new/);
   }),
 );
 it.effect(
   "multiple sources compose independent contributions; identical dependencies coalesce",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));
-    yield* Effect.promise(() => f.add("base", { scripts: {}, devDependencies: { shared: "1" } }));
+    yield* Effect.promise(() =>
+      f.write("base/files/package.json", { scripts: {}, devDependencies: { shared: "1" } }),
+    );
     const a = yield* f.load();
     const b = yield* loadPolicy(f.policy, ["base"], { ...revision, repository: "other/policy" });
     const combined = {
@@ -182,14 +190,16 @@ it.effect(
     // State ordering is canonical too.
     assert.deepEqual(forward, reverse);
     assert.equal(manifest(content(forward, "package.json")).devDependencies.shared, "1");
-    yield* Effect.promise(() => f.add("base", { devDependencies: { shared: "2" } }));
+    yield* Effect.promise(() =>
+      f.write("base/files/package.json", { devDependencies: { shared: "2" } }),
+    );
     const conflict = yield* loadPolicy(f.policy, ["base"], {
       ...revision,
       repository: "other/policy",
     });
     yield* assertFails(
       plan(f.project, { ...combined, bundles: [...a.bundles, ...conflict.bundles] }),
-      /Dependency shared/,
+      /Incompatible contributions/,
     );
   }),
 );

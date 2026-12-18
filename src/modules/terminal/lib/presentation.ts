@@ -105,26 +105,12 @@ function presentation(spinner: clack.SpinnerResult): SetupPresentation {
         }),
       ).pipe(Effect.map((value) => (declaration.input.type === "number" ? Number(value) : value)));
     },
-    manager: (question) =>
-      Effect.sync(() =>
-        clack.note([question.reason, ...question.evidence].join("\n"), "Target package manager"),
-      ).pipe(
-        Effect.andThen(
-          ask((signal) =>
-            clack.select({
-              message: "Which package manager should modify this package?",
-              options: question.choices.map((value) => ({ value, label: value })),
-              signal,
-            }),
-          ),
-        ),
-      ),
     confirm: (question) =>
       ask((signal) =>
         clack.confirm({
           message:
             question.kind === "apply"
-              ? "Apply this plan, then run the package manager's install (including lifecycle scripts)?"
+              ? "Apply this plan?"
               : `Replace retired explicit selections ${question.ids.join(", ")} with the displayed choices?`,
           initialValue: false,
           signal,
@@ -132,15 +118,13 @@ function presentation(spinner: clack.SpinnerResult): SetupPresentation {
       ),
     note: showNotice,
     plan: (plan) => showPlan(plan, "setup"),
-    applying: () => spinner.start("Applying approved configuration, then installing dependencies"),
+    applying: () => spinner.start("Applying approved configuration"),
     complete: (report) => {
-      spinner.stop("Configuration and dependency installation finished.");
+      spinner.stop("Configuration finished.");
       const files = report.completed.filter(
         (operation) => operation.kind === "write-file" || operation.kind === "remove-file",
       );
-      clack.outro(
-        `Completed: ${files.length} file changes; dependencies ${report.dependencyWork}.`,
-      );
+      clack.outro(`Completed: ${files.length} file changes.`);
       showBundleNotes(report.notes, true);
     },
   };
@@ -160,13 +144,10 @@ function showNotice(notice: SetupNotice): void {
   }
 }
 
-export const showDeclined = Effect.sync(() =>
-  clack.cancel("Plan declined. No project writes or installation."),
-);
+export const showDeclined = Effect.sync(() => clack.cancel("Plan declined. No project writes."));
 
 export function showPlan(plan: ChangePlan, mode: "setup" | "result" = "result"): void {
   const files = plan.files.filter((file) => file.kind !== "noop");
-  const entries = plan.packageEntries.filter((entry) => entry.kind !== "noop");
   const title = "Read-only change plan";
   const details = [
     `Target: ${plan.snapshot.root}`,
@@ -179,13 +160,7 @@ export function showPlan(plan: ChangePlan, mode: "setup" | "result" = "result"):
       (file) =>
         `${file.kind}: ${file.path}${file.conflict ? " [conflict]" : ""}\n  ${file.reasons.join("; ")}`,
     ),
-    ...entries.map(
-      (entry) =>
-        `${entry.kind}: ${entry.section}.${entry.name}${entry.conflict ? " [conflict]" : ""}: ${JSON.stringify(entry.before)} → ${JSON.stringify(entry.after)}`,
-    ),
     files.length > 0 ? "" : "Configuration already matches; no file writes.",
-    "Dependencies: run the selected package manager's install after configuration.",
-    "Normal installation uses project settings and may run lifecycle scripts; setup does not audit the installed tree.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -200,7 +175,6 @@ function describePartialFailure(report: ApplicationReport): string {
   return [
     `Completed: ${report.completed.length === 0 ? "none" : report.completed.map((op) => `${op.kind} ${op.path}`).join(", ")}`,
     `Incomplete: ${report.incomplete.length === 0 ? "none" : report.incomplete.map((op) => `${op.kind} ${op.path}`).join(", ")}`,
-    `Dependencies: ${report.dependencyWork}.`,
     report.retry ?? "Inspect the project before retrying.",
     "Already applied changes remain; no rollback was performed.",
   ].join("\n");
@@ -209,9 +183,7 @@ function describePartialFailure(report: ApplicationReport): string {
 export function showFailure(error: unknown): Effect.Effect<void, PlatformError, Stdio.Stdio> {
   const cancelled = Schema.is(Cancelled)(error);
   const detail = error instanceof Error ? error.message : String(error);
-  const message = cancelled
-    ? "Cancelled before application. No project writes or installation."
-    : detail;
+  const message = cancelled ? "Cancelled before application. No project writes." : detail;
   const title = "Partial completion / failure";
   const partial = Schema.is(ApplicationError)(error)
     ? describePartialFailure(error.report)

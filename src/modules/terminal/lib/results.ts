@@ -39,18 +39,11 @@ export function showSavedPlan(result: {
   readonly output: string;
 }): void {
   const { saved, output } = result;
-  showStatus(`Package manager: ${saved.manager}`);
   showPlan(saved.plan);
-  showStatus(
-    `Plan saved: ${output}\nNo project configuration changed; no installation performed.`,
-    "success",
-  );
+  showStatus(`Plan saved: ${output}\nNo project configuration changed.`, "success");
 }
 
 export function showApplicationReport(report: ApplicationReport): void {
-  showStatus(
-    `Completed: ${report.completed.length} operations; dependencies ${report.dependencyWork}.`,
-    "success",
-  );
+  showStatus(`Completed: ${report.completed.length} operations.`, "success");
   showBundleNotes(report.notes);
 }

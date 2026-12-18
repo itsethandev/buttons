@@ -7,6 +7,6 @@
   "properties": {
     "schemaVersion": { "const": 2 },
     "sources": { "$ref": "buttons.schema.json#/properties/sources" },
-    "packageManager": { "enum": ["npm", "pnpm", "yarn", "bun"] }
+    "managed": { "$ref": "buttons.schema.json#/properties/managed" }
   }
 }

@@ -1,0 +1,8 @@
+{
+  "scripts": {
+    "check:precommit": "node --run fmt:check && node --run lint"
+  },
+  "devDependencies": {
+    "husky": "9.1.7"
+  }
+}

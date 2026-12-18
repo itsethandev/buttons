@@ -20,15 +20,13 @@ const render = async (scenario: string, color = false): Promise<string> => {
   return result.stdout + result.stderr;
 };
 
-test("terminal preview identifies conflicts, package changes, lifecycle effects, and completion", async () => {
+test("terminal preview identifies conflicts, and completion", async () => {
   const output = await render("preview");
   assert.match(output, /Read-only change plan/);
   assert.match(output, /replacement: config.json \[conflict\]/);
   assert.match(output, /selected configuration/);
-  assert.match(output, /scripts\.check \[conflict\]: "old" → "new"/);
-  assert.match(output, /may run lifecycle scripts/);
-  assert.match(output, /Configuration and dependency installation finished/);
-  assert.match(output, /Completed: 1 file changes; dependencies completed/);
+  assert.match(output, /Configuration finished/);
+  assert.match(output, /Completed: 1 file changes/);
 });
 
 test("interactive completion shows titled boxes with optional color and sanitized note text", async () => {
@@ -49,13 +47,13 @@ test("interactive completion shows titled boxes with optional color and sanitize
 test("terminal failure distinguishes retained partial work from cancellation before application", async () => {
   const failure = await render("failure");
   assert.match(failure, /Setup did not complete/);
-  assert.match(failure, /Install failed/);
+  assert.match(failure, /Write failed/);
   assert.match(failure, /Completed: write-file config.json/);
-  assert.match(failure, /Incomplete: install-dependencies package.json/);
-  assert.match(failure, /Fix installation and retry/);
+  assert.match(failure, /Incomplete: write-file package.json/);
+  assert.match(failure, /Fix permissions and retry/);
   assert.match(failure, /no rollback was performed/);
   assert.doesNotMatch(failure, /No project writes/);
   const cancelled = await render("cancel");
-  assert.match(cancelled, /Cancelled before application. No project writes or installation/);
+  assert.match(cancelled, /Cancelled before application. No project writes/);
   assert.doesNotMatch(cancelled, /Setup failed/);
 });

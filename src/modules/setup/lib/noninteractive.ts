@@ -8,13 +8,8 @@ import {
   OperationError,
   type ApplicationError,
   type ApplicationReport,
-  createDependencyAdapter,
-  snapshotManagerEvidence,
-  resolveTargetManager,
 } from "../../application/index.ts";
 import {
-  assertTargetUnchanged,
-  PackageManager,
   readSavedPlan,
   writeSavedPlan,
   type PlanError,
@@ -22,7 +17,7 @@ import {
 } from "../../planning/index.ts";
 import {
   discoverPolicy,
-  SourceConfig,
+  State,
   qualifiedAnswers,
   loadPreviousIntent,
   type BundleDeclaration,
@@ -31,13 +26,7 @@ import {
 import { createSourceStore, type SourceRevision, type SourceStore } from "../../sources/index.ts";
 import { loadSources, prepareSetupPlan, resolvePolicySource } from "./prepare-plan.ts";
 
-const SetupConfig = Schema.fromJsonString(
-  Schema.Struct({
-    schemaVersion: Schema.Literal(2),
-    sources: Schema.Array(SourceConfig),
-    packageManager: Schema.optionalKey(PackageManager),
-  }),
-);
+const SetupConfig = Schema.fromJsonString(State);
 
 export interface SourceInspection extends SourceRevision {
   readonly bundles: readonly {
@@ -106,35 +95,17 @@ export function savePlan(options: {
     const config = yield* readSetupConfig(path.resolve(projectRoot, options.configFile));
     const previous = yield* loadPreviousIntent(projectRoot);
     const policy = yield* loadSources(config.sources, sources);
-    const resolution = yield* resolveTargetManager(projectRoot, config.packageManager);
-    if (resolution.kind === "question") {
-      return yield* new OperationError({
-        detail: `${resolution.reason} Set packageManager in the config to one of: ${resolution.choices.join(", ")}. Evidence: ${resolution.evidence.length === 0 ? "none" : resolution.evidence.join(", ")}`,
-      });
-    }
     const plan = yield* prepareSetupPlan({
       projectRoot,
       policy,
       answers: qualifiedAnswers(config.sources),
-      manager: resolution.target.manager,
       previous,
       sources,
     });
-    const evidence = yield* snapshotManagerEvidence(projectRoot);
-    return yield* writeSavedPlan(
-      {
-        ...plan,
-        snapshot: {
-          root: plan.snapshot.root,
-          files: { ...evidence.files, ...plan.snapshot.files },
-        },
-      },
-      {
-        manager: resolution.target.manager,
-        packageRoot,
-        out: path.resolve(projectRoot, options.out),
-      },
-    );
+    return yield* writeSavedPlan(plan, {
+      packageRoot,
+      out: path.resolve(projectRoot, options.out),
+    });
   });
 }
 
@@ -144,14 +115,8 @@ export function applySavedPlan(
 ): Effect.Effect<ApplicationReport, OperationError | PlanError | ApplicationError> {
   return Effect.gen(function* () {
     const saved = yield* readSavedPlan(planFile, packageRoot);
-    yield* assertTargetUnchanged(saved.plan.snapshot);
-    const resolution = yield* resolveTargetManager(saved.plan.snapshot.root, saved.manager);
-    if (resolution.kind !== "resolved") {
-      return yield* new OperationError({ detail: "Cannot resolve saved package manager" });
-    }
     return yield* applyPlan(saved.plan, {
       approved: true,
-      dependencies: createDependencyAdapter(resolution.target),
     });
   });
 }

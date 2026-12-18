@@ -6,13 +6,11 @@ Buttons is a CLI that sets up and maintains your choice of linting, formatting, 
 
 ## Requirements
 
-Node.js 22.19 or newer (including npm), Git, and the target project's package manager (npm, pnpm, Yarn, or Bun) on `PATH`.
-
-Application runs the project's normal package-manager `install`, including lifecycle scripts and reruns with no configuration changes. The package manager owns dependency resolution and installation.
+Run Buttons with Node.js 22.19 or newer, npm and Git. The target can be any directory, including an empty one. Buttons writes files only. If a bundle declares dependencies, install them using the project's normal workflow.
 
 ## Add policy sources
 
-From the target directory containing `package.json`, in a terminal:
+From the target directory, in a terminal:
 
 ```sh
 npx --yes 'ItsEthanDev/buttons' source add ItsEthanDev/buttons
@@ -21,9 +19,9 @@ npx --yes 'ItsEthanDev/buttons' source add another/policies
 
 The first repository reference selects the executable; the `source add` argument selects a policy source. They need not be the same repository.
 
-Choose bundles with Space and Enter. Sources contain ordinary bundles under `policy/`, with no mandatory baseline. Required bundles are included automatically and explained before application. Review the combined plan and approve it before any project changes or installation.
+Choose bundles with Space and Enter. Sources contain ordinary bundles under `policy/`, with no mandatory baseline. Required bundles are included automatically and explained before application. Review the combined plan and approve it before any project changes.
 
-Setup saves source identities, exact policy commits, explicit bundle selections, and non-secret answers in `.buttons.json`. Commit this file for pinned reruns. Deleting it does not remove previously generated files or scripts.
+Setup saves source identities, exact policy commits, explicit bundle selections, non-secret answers, and ownership of merged items in `.buttons.json`. Commit this file for pinned reruns. Deleting it does not remove previously generated files or scripts.
 
 ## Rerun, update, or remove
 
@@ -41,11 +39,11 @@ npx --yes 'ItsEthanDev/buttons' source remove author/policies
 
 Run without a command to see help, or add `--help` to any command. If no sources are configured, `setup` explains how to add one; it does not select a default policy. Updating the executable does not update saved policy commits. For an immutable executable revision, append `#<full-commit-sha>` to the executable repository reference.
 
-Sources are cached by repository and commit under `$XDG_CACHE_HOME/buttons/policies` (default `~/.cache/buttons/policies`). Pinned reruns use cached content or fetch that exact commit, never a newer substitute. Installation may still need network access.
+Sources are cached by repository and commit under `$XDG_CACHE_HOME/buttons/policies` (default `~/.cache/buttons/policies`). Pinned reruns use cached content or fetch that exact commit, never a newer substitute.
 
 Policy declares ownership explicitly: seeded files and fields are created only if absent and left behind on removal; composed fields can be seeded or policy-managed; replacement files are managed in full and proposed for deletion on removal. Direct edits within managed content may be overwritten. Inspect the Git diff and restore exceptions as needed. No override file or edit tracking is required.
 
-Application is not transactional. Failures leave completed changes in place and report partial state. Source pins and answers are saved only after configuration and dependency installation succeed. Inspect failures and build a fresh plan before retrying.
+Application is not transactional. Failures leave completed changes in place and report partial state. Buttons saves `.buttons.json` after the other file changes succeed. Inspect failures and build a fresh plan before retrying.
 
 For unattended use, see [headless setup](docs/headless.md). For policy authoring, see [customize policy](docs/customize-policy.md).
 

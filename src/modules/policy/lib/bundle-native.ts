@@ -2,7 +2,7 @@ import * as path from "node:path";
 
 import { Effect } from "effect";
 
-import { canonical, isArray, isObject } from "../documents.ts";
+import { canonical, commandSteps, isArray, isObject } from "../documents.ts";
 import type { BundleError } from "./bundle-errors.ts";
 import { directory, json, readText, validate, type Check, type Context } from "./bundle-io.ts";
 import type {
@@ -71,8 +71,12 @@ function checkComposition(
           validate(
             ctx,
             pointer,
-            Array.isArray(field),
-            "Declared array operation requires an array",
+            options.merge === "command-chain"
+              ? commandSteps(field) !== undefined
+              : Array.isArray(field),
+            options.merge === "command-chain"
+              ? "Expected simple commands separated by &&"
+              : "Declared array operation requires an array",
           ),
         );
         yield* check(
@@ -80,7 +84,7 @@ function checkComposition(
             ctx,
             pointer,
             fields[pointer]?.mode === "replace",
-            "append-unique requires replace mode",
+            `${options.merge} requires replace mode`,
           ),
         );
       }

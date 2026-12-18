@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "lint": "effect-tsgo oxlint --deny-warnings .",
+    "lint:fix": "effect-tsgo oxlint --fix --deny-warnings ."
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.63.0"
+  }
+}

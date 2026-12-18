@@ -19,8 +19,8 @@ import {
   type PolicySelections,
 } from "../../policy/index.ts";
 import { createNodeApplicationFileSystem, nodeApplicationFileSystem } from "../adapters.ts";
-import { applyPlan, OperationError, type ApplicationDependencies } from "../index.ts";
-import { noInstall, setup, failure, mtimes } from "./application-fixtures.ts";
+import { applyPlan, OperationError } from "../index.ts";
+import { setup, failure, mtimes } from "./application-fixtures.ts";
 const forbiddenMutation = () => Effect.die("Matching application must not mutate filesystem");
 const empty: PolicySelections = ["base"];
 it.effect(
@@ -36,14 +36,8 @@ it.effect(
     };
     const before = yield* Effect.promise(() => snapshot(f.project));
     const times = yield* Effect.promise(() => mtimes(f.project));
-    const forbidden: ApplicationDependencies = {
-      install: () => Effect.die("Must not install"),
-    };
     for (const approved of [false, undefined]) {
-      const report = yield* applyPlan(notedPlan, {
-        ...(approved === undefined ? {} : { approved }),
-        dependencies: forbidden,
-      });
+      const report = yield* applyPlan(notedPlan, approved === undefined ? {} : { approved });
       assert.equal(report.status, "declined");
       assert.deepEqual(report.completed, []);
       assert.deepEqual(report.notes, []);
@@ -65,7 +59,7 @@ it.effect(
           complete: false,
           notes: [{ bundle: "example/fork:base", name: "Tools", message: "Follow up." }],
         },
-        { approved: true, dependencies: noInstall },
+        { approved: true },
       ),
     );
     assert.equal(incomplete.phase, "validation");
@@ -73,17 +67,11 @@ it.effect(
     assert.deepEqual(incomplete.report.notes, []);
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
     yield* Effect.promise(() => fs.chmod(path.join(f.project, "package.json"), 0o600));
-    assert.match(
-      (yield* failure(applyPlan(plan, { approved: true, dependencies: noInstall }))).message,
-      /Target changed/,
-    );
+    assert.match((yield* failure(applyPlan(plan, { approved: true }))).message, /Target changed/);
     const fresh = yield* f.plan();
     yield* Effect.promise(() => f.put(".oxfmtrc.json", "new target content"));
     const changed = yield* Effect.promise(() => snapshot(f.project));
-    assert.match(
-      (yield* failure(applyPlan(fresh, { approved: true, dependencies: noInstall }))).message,
-      /Target changed/,
-    );
+    assert.match((yield* failure(applyPlan(fresh, { approved: true }))).message, /Target changed/);
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), changed);
   }),
 );
@@ -119,7 +107,7 @@ it.effect(
     yield* Effect.promise(() =>
       f.write("base/files/.oxlintrc.json", { rules: { different: "warn" } }),
     );
-    const report = yield* applyPlan(plan, { approved: true, dependencies: noInstall });
+    const report = yield* applyPlan(plan, { approved: true });
     assert.equal(report.status, "completed");
     assert.deepEqual(report.incomplete, []);
     for (const file of plan.files) {
@@ -163,32 +151,23 @@ it.effect(
   }),
 );
 it.effect(
-  "matching rerun installs without filesystem mutations or changed mtimes",
+  "matching rerun completes without filesystem mutations or changed mtimes",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => setup(t));
-    yield* applyPlan(yield* f.plan(), { approved: true, dependencies: noInstall });
+    yield* applyPlan(yield* f.plan(), { approved: true });
     const plan = yield* f.plan();
     assert.ok(plan.files.every((file) => file.kind === "noop"));
     const before = yield* Effect.promise(() => snapshot(f.project));
     const times = yield* Effect.promise(() => mtimes(f.project));
-    let installations = 0;
     const report = yield* applyPlan(plan, {
       approved: true,
-      dependencies: {
-        install: () =>
-          Effect.sync(() => {
-            installations++;
-          }),
-      },
       fileSystem: {
         createDirectory: forbiddenMutation,
         writeFile: forbiddenMutation,
         removeFile: forbiddenMutation,
       },
     });
-    assert.equal(installations, 1);
-    assert.equal(report.dependencyWork, "completed");
-    assert.deepEqual(report.completed, [{ kind: "install-dependencies", path: "package.json" }]);
+    assert.deepEqual(report.completed, []);
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
     assert.deepEqual(yield* Effect.promise(() => mtimes(f.project)), times);
   }),
@@ -197,23 +176,16 @@ it.effect(
   "deselection removes identifiable contributions, retains unrelated directories and shared requirements",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => setup(t));
-    yield* Effect.promise(() =>
-      f.add("extra", {
-        name: "Extra",
-        scripts: { check: "echo extra" },
-        devDependencies: { extra: "1", oxlint: "1.0.0" },
-      }),
-    );
-    yield* Effect.promise(() => f.write("extra/files/extra/config.sh", "managed"));
+    yield* Effect.promise(() => addExtra(f));
     const selected = ["base", "extra"];
     const loaded = yield* f.load(selected);
-    yield* applyPlan(yield* f.plan(selected), { approved: true, dependencies: noInstall });
+    yield* applyPlan(yield* f.plan(selected), { approved: true });
     yield* Effect.promise(() => f.put("extra/unrelated.txt", "keep"));
     const previous = yield* loadPreviousIntent(f.project);
     assert.ok(previous !== undefined);
     const plan = yield* f.plan(empty, { previousBundles: loaded.bundles });
     assert.equal(plan.requiresConfirmation, true);
-    yield* applyPlan(plan, { approved: true, dependencies: noInstall });
+    yield* applyPlan(plan, { approved: true });
     yield* Effect.promise(() =>
       assert.rejects(fs.stat(path.join(f.project, "extra/config.sh")), { code: "ENOENT" }),
     );
@@ -226,21 +198,14 @@ it.effect(
     );
     assert.equal(manifest.devDependencies.extra, undefined);
     assert.equal(manifest.devDependencies.oxlint, "1.0.0");
-    assert.doesNotMatch(defined(manifest.scripts["buttons:check"]), /extra/);
+    assert.doesNotMatch(defined(manifest.scripts.check), /extra/);
   }),
 );
 it.effect(
   "failed deselection retains retry identity until all cleanup finishes",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => setup(t));
-    yield* Effect.promise(() =>
-      f.add("extra", {
-        name: "Extra",
-        scripts: { check: "echo extra", extra: "echo exclusive" },
-        devDependencies: { extra: "1", oxlint: "1.0.0" },
-      }),
-    );
-    yield* Effect.promise(() => f.write("extra/files/extra/config.sh", "managed"));
+    yield* Effect.promise(() => addExtra(f));
     yield* Effect.promise(() =>
       f.put("package.json", {
         scripts: { extra: "echo original", unrelated: "echo keep" },
@@ -248,7 +213,7 @@ it.effect(
       }),
     );
     const selected = ["base", "extra"];
-    yield* applyPlan(yield* f.plan(selected), { approved: true, dependencies: noInstall });
+    yield* applyPlan(yield* f.plan(selected), { approved: true });
     yield* Effect.promise(() => f.put("extra/unrelated.txt", "keep"));
     yield* Effect.promise(() => f.write("base/files/.oxfmtrc.json", { printWidth: 100 }));
     const replan = Effect.fnUntraced(function* () {
@@ -262,7 +227,6 @@ it.effect(
     const error = yield* failure(
       applyPlan(approved, {
         approved: true,
-        dependencies: noInstall,
         fileSystem: {
           ...nodeApplicationFileSystem,
           removeFile: () => Effect.fail(new OperationError({ detail: "Cleanup denied" })),
@@ -285,7 +249,7 @@ it.effect(
         .printWidth,
       100,
     );
-    yield* applyPlan(yield* replan(), { approved: true, dependencies: noInstall });
+    yield* applyPlan(yield* replan(), { approved: true });
     yield* Effect.promise(() =>
       assert.rejects(fs.stat(path.join(f.project, "extra/config.sh")), { code: "ENOENT" }),
     );
@@ -302,7 +266,7 @@ it.effect(
     assert.equal(manifest.scripts.extra, "echo original");
     assert.equal(manifest.scripts["buttons:extra"], undefined);
     assert.equal(manifest.scripts.unrelated, "echo keep");
-    assert.doesNotMatch(defined(manifest.scripts["buttons:check"]), /extra/);
+    assert.doesNotMatch(defined(manifest.scripts.check), /extra/);
     assert.deepEqual((yield* loadPreviousIntent(f.project))?.sources[0]?.bundles, ["base"]);
   }),
 );
@@ -313,7 +277,7 @@ for (const failureAt of ["write", "publication"] as const) {
       const f = yield* Effect.promise(() => setup(t));
       yield* Effect.promise(() => f.add("extra", { name: "Extra" }));
       const selected = ["base", "extra"];
-      yield* applyPlan(yield* f.plan(selected), { approved: true, dependencies: noInstall });
+      yield* applyPlan(yield* f.plan(selected), { approved: true });
       const previous = yield* loadPreviousIntent(f.project);
       assert.ok(previous !== undefined);
       const prior = yield* f.load(selected);
@@ -343,15 +307,11 @@ for (const failureAt of ["write", "publication"] as const) {
               }
             : fs.rename,
       });
-      const error = yield* failure(
-        applyPlan(plan, { approved: true, dependencies: noInstall, fileSystem }),
-      );
+      const error = yield* failure(applyPlan(plan, { approved: true, fileSystem }));
       assert.equal(error.phase, "filesystem");
       assert.equal(error.report.failed?.path, selectionFilename);
       assert.deepEqual(error.report.incomplete, [{ kind: "write-file", path: selectionFilename }]);
-      assert.deepEqual(error.report.completed, [
-        { kind: "install-dependencies", path: "package.json" },
-      ]);
+      assert.deepEqual(error.report.completed, []);
       assert.deepEqual(
         error.report.observed,
         defined(plan.files.find((file) => file.path === selectionFilename)).before,
@@ -361,8 +321,28 @@ for (const failureAt of ["write", "publication"] as const) {
       assert.deepEqual(saved?.sources[0]?.bundles, ["base", "extra"]);
       const retryPolicy = yield* f.load(saved.sources[0].bundles);
       const retry = yield* f.plan(empty, { previousBundles: retryPolicy.bundles });
-      yield* applyPlan(retry, { approved: true, dependencies: noInstall });
+      yield* applyPlan(retry, { approved: true });
       assert.deepEqual((yield* loadPreviousIntent(f.project))?.sources[0]?.bundles, ["base"]);
     }),
   );
+}
+
+async function addExtra(f: Awaited<ReturnType<typeof setup>>) {
+  await f.add("extra", { name: "Extra" });
+  await f.write("extra/files/package.json", {
+    scripts: { extra: "echo extra" },
+    devDependencies: { extra: "1", oxlint: "1.0.0" },
+  });
+  await f.add("extra", {
+    files: [
+      {
+        source: "files/package.json",
+        target: "package.json",
+        operation: "compose",
+        format: "json",
+        fields: { "/scripts/extra": { merge: "command-chain" } },
+      },
+    ],
+  });
+  await f.write("extra/files/extra/config.sh", "managed");
 }

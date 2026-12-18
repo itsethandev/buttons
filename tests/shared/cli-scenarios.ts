@@ -96,8 +96,6 @@ async function fixture(t: Scope, command: readonly [string, ...string[]], env: N
     GIT_CONFIG_KEY_0: `url.file://${source}.insteadOf`,
     GIT_CONFIG_VALUE_0: `https://github.com/${repository}.git`,
   };
-  await put("target/package.json", { name: "fixture", packageManager: "npm@10.0.0" });
-  await put("target/.npmrc", "offline=true\naudit=false\nfund=false\n");
   await put("target/tsconfig.json", "{ deliberately invalid tsconfig }");
   const read = async (file: string) => json(await fs.readFile(path.join(project, file), "utf8"));
   const cli = (...args: string[]) =>

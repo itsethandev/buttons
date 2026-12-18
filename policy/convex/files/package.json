@@ -1,0 +1,5 @@
+{
+  "devDependencies": {
+    "@convex-dev/eslint-plugin": "5.0.1"
+  }
+}

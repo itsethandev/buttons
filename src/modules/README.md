@@ -29,11 +29,11 @@ Write module tests as executable requirements. Test names, scenarios, and assert
 
 List each module below with a link to its directory and a brief description of its responsibility. Update this catalog when adding, renaming, or removing a module.
 
-| Module                      | Responsibility                                                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [application](application/) | Apply approved change plans, install dependencies with the target package manager, and report completed and incomplete work. |
-| [planning](planning/)       | Compose change plans, detect conflicts and target changes, and read and write saved plans.                                   |
-| [policy](policy/)           | Interpret bundles and their dependencies, validate selections and inputs, and read saved intent.                             |
-| [setup](setup/)             | Coordinate interactive setup, source inspection, and planning or application without prompts.                                |
-| [sources](sources/)         | Resolve repository identities and fetch or reuse cached policy trees at exact commits.                                       |
-| [terminal](terminal/)       | Use Clack for prompts and terminal presentation; render plain text when output is redirected.                                |
+| Module                      | Responsibility                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| [application](application/) | Apply approved change plans and report completed and incomplete work.                            |
+| [planning](planning/)       | Compose change plans, detect conflicts and target changes, and read and write saved plans.       |
+| [policy](policy/)           | Interpret bundles and their dependencies, validate selections and inputs, and read saved intent. |
+| [setup](setup/)             | Coordinate interactive setup, source inspection, and planning or application without prompts.    |
+| [sources](sources/)         | Resolve repository identities and fetch or reuse cached policy trees at exact commits.           |
+| [terminal](terminal/)       | Use Clack for prompts and terminal presentation; render plain text when output is redirected.    |

@@ -1,6 +1,6 @@
 {
   "name": "buttons",
-  "version": "0.1.0-beta.24",
+  "version": "0.1.0-beta.25",
   "private": true,
   "license": "MIT",
   "bin": {
@@ -15,23 +15,15 @@
   ],
   "type": "module",
   "scripts": {
-    "buttons:check:ci": "(\nnode --run fmt:check && node --run lint\n\n) && (\nnode --run lint:deps\n\n)",
-    "buttons:check:precommit": "(\nnode --run fmt:check && node --run lint\n\n)",
-    "buttons:fmt": "(\noxfmt .\n\n)",
-    "buttons:fmt:check": "(\noxfmt --check .\n\n)",
-    "buttons:lint": "(\neffect-tsgo oxlint --deny-warnings .\n\n)",
-    "buttons:lint:deps": "(\ndepcruise .\n\n)",
-    "buttons:lint:fix": "(\neffect-tsgo oxlint --fix --deny-warnings .\n\n)",
-    "check:ci": "(\nnode --run typecheck && node --run test\n\n) && bun run buttons:check:ci",
-    "check:precommit": "bun run buttons:check:precommit",
-    "fmt": "bun run buttons:fmt",
-    "fmt:check": "bun run buttons:fmt:check",
-    "lint": "bun run buttons:lint",
-    "lint:deps": "bun run buttons:lint:deps",
-    "lint:fix": "bun run buttons:lint:fix",
+    "check:ci": "node --run typecheck && node --run test && node --run fmt:check && node --run lint && node --run lint:deps",
+    "check:precommit": "node --run fmt:check && node --run lint",
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check .",
+    "lint": "effect-tsgo oxlint --deny-warnings .",
+    "lint:deps": "depcruise .",
+    "lint:fix": "effect-tsgo oxlint --fix --deny-warnings .",
     "test": "vitest run",
     "test:cli": "vitest run --config vitest.integration.config.ts cli.integration.ts",
-    "test:managers": "vitest run --config vitest.integration.config.ts real-managers.integration.ts",
     "test:package": "vitest run --config vitest.integration.config.ts package.integration.ts",
     "typecheck": "bun --bun tsc --noEmit"
   },
@@ -54,8 +46,7 @@
     "oxlint-tsgolint": "7.0.2005",
     "typescript": "7.1.0-beta",
     "vite": "8.4.0",
-    "vitest": "5.1.2",
-    "yarn": "1.22.22"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=22.19.0"

@@ -90,8 +90,7 @@ test(
       path.join(consumer, "package.json"),
       JSON.stringify({ private: true, dependencies: { buttons: "file:../buttons.tgz" } }),
     );
-    // No package lifecycle scripts may run during the fixture installation. The CLI
-    // suite runs offline npm installs with no fixture dependencies or lifecycle scripts.
+    // No package lifecycle scripts may run during the fixture installation.
     // Only the consumer's prerequisites are available, including during installation.
     const bin = path.join(root, "bin");
     await fs.mkdir(bin);

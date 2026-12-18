@@ -1,19 +1,6 @@
 {
   "name": "Effect",
   "description": "Typed failures, service requirements, and idiomatic Effect code",
-  "devDependencies": {
-    "@effect/tsgo": "0.63.0"
-  },
-  "scripts": {
-    "lint": {
-      "command": "effect-tsgo oxlint --deny-warnings .",
-      "replaces": "typescript"
-    },
-    "lint:fix": {
-      "command": "effect-tsgo oxlint --fix --deny-warnings .",
-      "replaces": "typescript"
-    }
-  },
   "requires": ["typescript"],
   "files": [
     {
@@ -27,6 +14,16 @@
         "/$schema": { "replaces": "typescript" },
         "/rules/unicorn~1throw-new-error": { "replaces": "typescript" },
         "/rules/no-underscore-dangle/1/allow": { "merge": "append-unique" }
+      }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/scripts/lint": { "merge": "command-chain", "replaces": "typescript" },
+        "/scripts/lint:fix": { "merge": "command-chain", "replaces": "typescript" }
       }
     }
   ]

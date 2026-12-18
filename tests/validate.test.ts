@@ -24,7 +24,8 @@ function validate(cwd: string, ...args: string[]) {
 
 test("validate checks the working directory or a relative repository root without changing it", async (t) => {
   const f = await fixture(t);
-  await f.add("base", { hidden: true, scripts: { install: "touch executed; exit 99" } });
+  await f.add("base", { hidden: true });
+  await f.write("base/files/package.json", { scripts: { install: "touch executed; exit 99" } });
   const before = await snapshot(f.root);
 
   assert.equal(validate(f.root).status, 0);

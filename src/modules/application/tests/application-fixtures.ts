@@ -12,17 +12,13 @@ import {
   type PlanError,
   type PlanOptions,
 } from "../../planning/index.ts";
-import { resolveInputs, type BundleError, type PolicySelections } from "../../policy/index.ts";
-import type {
-  applyPlan,
-  ApplicationDependencies,
-  ApplicationError,
-  ApplicationReport,
-} from "../index.ts";
-/** Successful installation adapter without subprocess effects. */
-export const noInstall: ApplicationDependencies = {
-  install: () => Effect.void,
-};
+import {
+  loadPreviousIntent,
+  resolveInputs,
+  type BundleError,
+  type PolicySelections,
+} from "../../policy/index.ts";
+import type { applyPlan, ApplicationError, ApplicationReport } from "../index.ts";
 const empty: PolicySelections = ["base"];
 export async function setup(t: Parameters<typeof fixture>[0]): Promise<
   Awaited<ReturnType<typeof fixture>> & {
@@ -39,7 +35,7 @@ export async function setup(t: Parameters<typeof fixture>[0]): Promise<
   const declaration = json(await fs.readFile(declarationFile, "utf8"));
   const files = [];
   for (const file of objects(declaration.files)) {
-    files.push({ ...file, operation: "replace" });
+    files.push(file.target === "package.json" ? file : { ...file, operation: "replace" });
   }
   await fs.writeFile(declarationFile, JSON.stringify({ ...declaration, files }));
   const plan = Effect.fnUntraced(function* (
@@ -49,7 +45,7 @@ export async function setup(t: Parameters<typeof fixture>[0]): Promise<
     const loaded = yield* f.load(selections);
     const resolved = yield* resolveInputs(loaded, {});
     return yield* planProject(f.project, resolved, {
-      manager: "npm",
+      managed: (yield* loadPreviousIntent(f.project))?.managed,
       ...options,
     });
   });

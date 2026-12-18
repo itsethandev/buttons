@@ -1,9 +1,6 @@
 {
   "name": "TanStack Router",
   "description": "Inference-safe route options and generated route-tree exclusions",
-  "devDependencies": {
-    "@tanstack/eslint-plugin-router": "1.162.0"
-  },
   "requires": ["typescript"],
   "files": [
     {
@@ -24,6 +21,12 @@
         "/jsPlugins": { "merge": "append-unique" },
         "/ignorePatterns": { "merge": "append-unique" }
       }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json"
     }
   ]
 }

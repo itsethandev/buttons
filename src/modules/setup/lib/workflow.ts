@@ -3,15 +3,10 @@ import { Effect, Schema } from "effect";
 import {
   applyPlan,
   type ApplicationError,
-  type ApplicationDependencies,
   type ApplicationReport,
   OperationError,
-  createDependencyAdapter,
-  resolveTargetManager,
-  type ManagerResolution,
-  type TargetManager,
 } from "../../application/index.ts";
-import { type ChangePlan, type PlanError, type PackageManager } from "../../planning/index.ts";
+import { type ChangePlan, type PlanError } from "../../planning/index.ts";
 import {
   discoverPolicy,
   enumerateInputs,
@@ -57,14 +52,6 @@ export interface SetupPresentation {
     previous: readonly string[],
   ) => Question<readonly string[]>;
   readonly input: (declaration: DeclaredInput) => Question<Answer>;
-  readonly manager: (
-    question: Extract<
-      ManagerResolution,
-      {
-        kind: "question";
-      }
-    >,
-  ) => Question<PackageManager>;
   readonly confirm: (question: SetupConfirmation) => Question<boolean>;
   readonly note: (notice: SetupNotice) => void;
   readonly plan: (plan: ChangePlan) => void;
@@ -78,7 +65,6 @@ export interface SetupOptions {
   readonly command?: "add" | "update" | "remove";
   readonly repository?: string;
   readonly sources?: SourceStore;
-  readonly dependencies?: (target: TargetManager) => ApplicationDependencies;
 }
 function changeSources(
   configs: readonly SourceConfig[],
@@ -224,18 +210,6 @@ function collectAnswers(
     return answers;
   });
 }
-function chooseManager(projectRoot: string, ui: SetupPresentation) {
-  return Effect.gen(function* () {
-    let manager = yield* resolveTargetManager(projectRoot);
-    if (manager.kind === "question") {
-      manager = yield* resolveTargetManager(projectRoot, yield* ui.manager(manager));
-    }
-    if (manager.kind !== "resolved") {
-      return yield* new OperationError({ detail: "Choose a supported package manager" });
-    }
-    return manager.target;
-  });
-}
 export function setup(options: SetupOptions): Effect.Effect<
   | ApplicationReport
   | {
@@ -265,22 +239,19 @@ export function setup(options: SetupOptions): Effect.Effect<
     const policy = yield* loadSources(configs, store);
     explainDependencies(policy, ui);
     const answers = yield* collectAnswers(policy, previous, options);
-    const target = yield* chooseManager(options.projectRoot, ui);
     const plan = yield* prepareSetupPlan({
       projectRoot: options.projectRoot,
       policy,
       answers,
-      manager: target.manager,
       previous,
       sources: store,
     });
-    const dependencies = (options.dependencies ?? createDependencyAdapter)(target);
     ui.plan(plan);
     if (!(yield* ui.confirm({ kind: "apply" }))) {
       return { status: "declined" as const };
     }
     ui.applying();
-    const report = yield* applyPlan(plan, { approved: true, dependencies });
+    const report = yield* applyPlan(plan, { approved: true });
     ui.complete(report);
     return report;
   });

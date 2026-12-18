@@ -4,59 +4,12 @@ import type { BundleError } from "./bundle-errors.ts";
 import { checkPath, identifier, unique, validate, type Check, type Context } from "./bundle-io.ts";
 import type { BundleDeclaration, FileDeclaration } from "./bundle-types.ts";
 
-const packageName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 type Input = NonNullable<BundleDeclaration["inputs"]>[number];
 type CheckedDeclaration = {
   readonly validFiles: readonly FileDeclaration[];
   readonly validInputs: readonly Input[];
   readonly requires: readonly string[];
 };
-function* scriptRules(ctx: Context, declaration: BundleDeclaration) {
-  for (const [name, command] of Object.entries(declaration.scripts ?? {})) {
-    yield validate(
-      ctx,
-      `scripts.${name}`,
-      !name.startsWith("buttons:") && /^[a-zA-Z0-9][a-zA-Z0-9:_-]*$/.test(name),
-      "Expected a script name outside the reserved buttons: namespace",
-    );
-    yield validate(
-      ctx,
-      `scripts.${name}`,
-      !(typeof command === "string" ? command : command.command).includes("\0"),
-      "Script must not contain NUL",
-    );
-    if (typeof command !== "string") {
-      yield validate(
-        ctx,
-        `scripts.${name}.replaces`,
-        identifier.test(command.replaces),
-        "Replacement targets must use source-local bundle IDs",
-      );
-    }
-  }
-}
-function* dependencyRules(ctx: Context, declaration: BundleDeclaration) {
-  for (const section of ["dependencies", "devDependencies"] as const) {
-    for (const [name, requirement] of Object.entries(declaration[section] ?? {})) {
-      yield validate(ctx, `${section}.${name}`, packageName.test(name), "Invalid npm package name");
-      yield validate(
-        ctx,
-        `${section}.${name}`,
-        // oxlint-disable-next-line no-control-regex -- Reject control characters in package requirements.
-        !/[\x00-\x1f\x7f]/.test(requirement),
-        "Dependency requirement must not contain control characters",
-      );
-    }
-  }
-  for (const name of Object.keys(declaration.dependencies ?? {})) {
-    yield validate(
-      ctx,
-      `devDependencies.${name}`,
-      !Object.hasOwn(declaration.devDependencies ?? {}, name),
-      "A package cannot be declared in both dependency sections of one bundle",
-    );
-  }
-}
 function* inputRules(ctx: Context, input: Input, index: number) {
   const field = `inputs[${index}]`;
   yield validate(
@@ -108,8 +61,6 @@ export function checkDeclaration(
   check: Check,
 ): Effect.Effect<CheckedDeclaration, BundleError> {
   return Effect.gen(function* () {
-    yield* checkItem(scriptRules(ctx, declaration), check);
-    yield* checkItem(dependencyRules(ctx, declaration), check);
     yield* check(unique(ctx, "requires", declaration.requires ?? []));
     const requires: string[] = [];
     for (const id of declaration.requires ?? []) {
@@ -173,8 +124,8 @@ function* fileRules(ctx: Context, file: FileDeclaration, index: number) {
   yield validate(
     ctx,
     `${field}.target`,
-    !["package.json", ".buttons.json"].includes(file.target.toLowerCase()),
-    "Package and saved-state files use dedicated contracts",
+    file.target.toLowerCase() !== ".buttons.json",
+    "The root .buttons.json is reserved for saved state",
   );
   yield validate(
     ctx,

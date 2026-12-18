@@ -232,10 +232,10 @@ it.effect(
     yield* writeTarget(f, { ignores: ["local", "dist", "coverage", "custom"] });
     yield* contribute(f, "policy", { ignores: ["build", "coverage"] }, options);
     const updated = yield* output(f, ["policy"], prior.bundles);
-    assert.deepEqual(updated, { ignores: ["local", "custom", "build", "coverage"] });
+    assert.deepEqual(updated, { ignores: ["local", "dist", "custom", "build", "coverage"] });
     yield* writeTarget(f, updated);
     assert.deepEqual(yield* output(f, [], (yield* f.load(["policy"])).bundles), {
-      ignores: ["local", "custom"],
+      ignores: ["local", "dist", "custom"],
     });
   }),
 );
@@ -368,11 +368,11 @@ it.effect(
   "seeding existing values leaves target comments and formatting untouched",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => fixture(t));
-    yield* contribute(f, "defaults", { choice: "warn" }, { defaultMode: "seed" });
+    yield* contribute(f, "defaults", { choice: "warn" }, { defaultMode: "seed", format: "jsonc" });
     const content = '{\n  // Project choice\n  "choice": "off",\n}\n';
     yield* Effect.promise(() => fs.writeFile(path.join(f.project, "config.json"), content));
     const resolved = yield* resolveInputs(yield* f.load(["defaults"]), {});
-    const plan = yield* planProject(f.project, resolved, { manager: "npm" });
+    const plan = yield* planProject(f.project, resolved);
     const file = plan.files.find((entry) => entry.path === "config.json");
     assert.equal(file?.kind, "noop");
     assert.deepEqual(file?.after, file?.before);

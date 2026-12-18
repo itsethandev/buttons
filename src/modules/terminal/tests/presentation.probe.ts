@@ -22,16 +22,6 @@ switch (process.argv[2]) {
                 reasons: ["selected configuration"],
               },
             ],
-            packageEntries: [
-              {
-                section: "scripts",
-                name: "check",
-                before: "old",
-                after: "new",
-                kind: "replacement",
-                conflict: true,
-              },
-            ],
             requiresConfirmation: true,
             complete: true,
             deferred: [],
@@ -41,7 +31,6 @@ switch (process.argv[2]) {
             status: "completed",
             completed: [{ kind: "write-file", path: "config.json" }],
             incomplete: [],
-            dependencyWork: "completed",
             notes: [
               {
                 bundle: "example/fork:base",
@@ -62,15 +51,14 @@ switch (process.argv[2]) {
   }
   case "failure": {
     const failure = new ApplicationError({
-      phase: "dependencies",
-      detail: "Install failed",
+      phase: "filesystem",
+      detail: "Write failed",
       report: {
         status: "failed",
         completed: [{ kind: "write-file", path: "config.json" }],
-        incomplete: [{ kind: "install-dependencies", path: "package.json" }],
-        dependencyWork: "started",
+        incomplete: [{ kind: "write-file", path: "package.json" }],
         notes: [],
-        retry: "Fix installation and retry.",
+        retry: "Fix permissions and retry.",
       },
     });
     await Effect.runPromise(

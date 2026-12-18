@@ -1,19 +1,7 @@
 {
   "name": "TypeScript",
   "description": "Opinionated formatting and type-aware linting",
-  "note": "Update any project-owned callers of the old check script to use fmt:check and lint individually, or check:ci for the combined CI checks.",
-  "scripts": {
-    "fmt": "oxfmt .",
-    "fmt:check": "oxfmt --check .",
-    "lint": "oxlint --deny-warnings .",
-    "lint:fix": "oxlint --fix --deny-warnings .",
-    "check:ci": "node --run fmt:check && node --run lint"
-  },
-  "devDependencies": {
-    "oxfmt": "0.75.0",
-    "oxlint": "1.90.0",
-    "oxlint-tsgolint": "7.0.2005"
-  },
+  "note": "Run your project's package manager install command after dependency changes.",
   "files": [
     {
       "source": "files/.oxfmtrc.json",
@@ -33,6 +21,19 @@
         "/plugins": { "merge": "append-unique" },
         "/overrides": { "merge": "append-unique" },
         "/ignorePatterns": { "merge": "append-unique" }
+      }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/scripts/fmt": { "merge": "command-chain" },
+        "/scripts/fmt:check": { "merge": "command-chain" },
+        "/scripts/lint": { "merge": "command-chain" },
+        "/scripts/lint:fix": { "merge": "command-chain" },
+        "/scripts/check:ci": { "merge": "command-chain" }
       }
     }
   ]

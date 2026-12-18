@@ -1,9 +1,6 @@
 {
   "name": "TanStack Query",
   "description": "Cache dependencies, stable query clients, tracked results, and inference-safe query options",
-  "devDependencies": {
-    "@tanstack/eslint-plugin-query": "5.105.3"
-  },
   "requires": ["typescript"],
   "files": [
     {
@@ -14,6 +11,12 @@
       "fields": {
         "/jsPlugins": { "merge": "append-unique" }
       }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json"
     }
   ]
 }
