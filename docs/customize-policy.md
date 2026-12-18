@@ -161,7 +161,7 @@ Its native configuration supplies:
 
 Another bundle can contribute different allowed names with the same declaration and severity. Project-added names and unrelated options remain intact. Updates and removal subtract managed names without shifting tuple positions; positions needed to retain remaining content keep their existing surrounding values.
 
-Buttons records the items it added in `.buttons.json` by their positions in the pinned policy contribution, independent of their positions in the project. Updates withdraw these items before adding missing ones. Pre-existing matches remain project-owned. Duplicating a managed item makes removal ambiguous and blocks planning. Buttons removes empty merged fields and parent containers only if it created them. Composition preserves unrelated values, but rewriting a document loses comments and formatting.
+Buttons records the items it added in `.buttons.json` by their positions in the pinned policy contribution, independent of their positions in the project. Updates withdraw these items before adding missing ones. Pre-existing matches remain project-owned. Duplicating a managed item makes removal ambiguous and blocks planning. Buttons removes empty merged fields and parent containers only if it created them. Buttons rewrites `json` documents in a standard format. For `jsonc`, it edits changed values in place, preserving comments and formatting outside replaced or removed values.
 
 ### Explicit field replacement
 
@@ -240,7 +240,7 @@ As with arrays, project steps come first and bundles append missing steps in dep
 
 Field input types are `string`, `number`, `boolean`, and `path`. Paths are safe project-relative POSIX paths; existence is not required. Destinations must already exist in this bundle's declared JSON/JSONC contribution; the declared format, not the filename, determines eligibility. Loading selected bundles validates destination fields and rejects overlaps before input enumeration or answer binding. Field paths use object keys and nonnegative array indexes. Discovery reads declarations only, not native file content.
 
-Answers are scoped by repository, bundle ID, and input ID. Interactive mode offers valid saved answers or defaults; headless callers supply explicit answers even when defaults exist. Do not request secrets: answers are saved and appear in plans.
+Answers are scoped by repository, bundle ID, and input ID. Interactive mode suggests a valid saved answer, then a valid project value from `suggestFrom`, then the declared default; headless callers supply explicit answers even when defaults exist. Do not request secrets: answers are saved and appear in plans.
 
 ### Share a choice with dependent bundles
 
@@ -261,3 +261,60 @@ Declare a `choice` when a user should pick one of several literal strings. For e
 ```
 
 Use `@@typescript:script-runner@@` in that bundle's files or in a bundle that directly requires `typescript` from the same source. Buttons substitutes the chosen string in text files and JSON/JSONC string values before composition. For example, `"@@typescript:script-runner@@ lint"` becomes `"bun run lint"`. Choices have no `destination`. Keep options unique and valid for every place they appear. Free-form answers cannot be interpolated.
+
+### Reuse answers and skip inactive contributions
+
+For a bundle named `checks`, declare the controlling input before the questions it enables:
+
+```json
+{
+  "inputs": [
+    {
+      "id": "folder",
+      "type": "path",
+      "prompt": "Source directory?",
+      "suggestFrom": { "file": "project.json", "format": "json", "field": "/source" },
+      "default": "src"
+    },
+    { "id": "enabled", "type": "boolean", "prompt": "Configure tools?", "default": true },
+    {
+      "id": "tools",
+      "type": "multiselect",
+      "prompt": "Which tools?",
+      "options": ["lint", "format"],
+      "default": ["lint"],
+      "when": { "input": "enabled", "equals": true }
+    }
+  ],
+  "files": [
+    {
+      "source": "files/config.json",
+      "target": "@@checks:folder@@/config.json",
+      "operation": "compose",
+      "format": "jsonc",
+      "fields": { "/tools": { "when": { "input": "enabled", "equals": true } } }
+    }
+  ],
+  "notes": [
+    { "message": "Install the selected tools.", "when": { "input": "enabled", "equals": true } }
+  ]
+}
+```
+
+In `files/config.json`, use placeholders instead of a `destination`:
+
+```json
+{
+  "enabled": "@@checks:enabled@@",
+  "tools": "@@checks:tools@@",
+  "include": ["@@checks:folder@@/**/*.ts"]
+}
+```
+
+A placeholder occupying a whole JSON value preserves the answer's type. A `multiselect` answer is a nonempty array of distinct options. Only `path` and `choice` can appear inside longer JSON strings. Use only `choice` in text files and command chains. Buttons substitutes values once, leaving JSON keys and comments alone. Only `path` can appear in `target`; the expanded path must be safe and cannot name `.buttons.json`.
+
+Use `when` on inputs, files, composed fields or `notes` entries. Compare an earlier scalar input by ID or use `bundle:input` for a direct dependency from the same source. Guard every use of a conditional input. Inactive questions take no answer. When an answer changes, Buttons withdraws previously managed contributions at their old paths. It leaves seeded values and unrelated project files in place.
+
+Set `ifExists: true` on a composed file to skip absent targets. Use `unlessSelected` with a source-local bundle ID to omit a file when another selected bundle supplies its own settings.
+
+`suggestFrom` reads a JSON Pointer from a project `json` or `jsonc` file. Add `ifPresent` to suggest a fixed value when the field exists, for example `"ifPresent": "build"` for `/references/0`. For a `choice` used only to seed a field, set `skipIfPresent` to a `{ "file": "...", "format": "json", "field": "/..." }` lookup. When the field exists and a suggestion is available, interactive setup accepts the suggestion without prompting. Headless plans always require explicit active answers.

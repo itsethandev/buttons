@@ -2,6 +2,7 @@ import { Effect } from "effect";
 
 import type { BundleError } from "./bundle-errors.ts";
 import { checkPath, identifier, unique, validate, type Check, type Context } from "./bundle-io.ts";
+import { reference } from "./bundle-native.ts";
 import type { BundleDeclaration, FileDeclaration } from "./bundle-types.ts";
 
 type Input = NonNullable<BundleDeclaration["inputs"]>[number];
@@ -18,6 +19,29 @@ function* inputRules(ctx: Context, input: Input, index: number) {
     identifier.test(input.id),
     "Expected a lowercase hyphenated ID",
   );
+  yield validate(
+    ctx,
+    field,
+    input.skipIfPresent === undefined || input.type === "choice",
+    "Only a choice can skip prompting for an existing field",
+  );
+  for (const lookup of [input.suggestFrom, input.skipIfPresent]) {
+    if (lookup !== undefined) {
+      yield checkPath(ctx, field, lookup.file);
+      yield validate(ctx, field, lookup.field.startsWith("/"), "Expected a JSON pointer");
+    }
+  }
+  if (input.type === "multiselect") {
+    yield unique(ctx, `${field}.options`, input.options);
+    yield unique(ctx, `${field}.default`, input.default ?? []);
+    yield validate(
+      ctx,
+      field,
+      input.default?.every((option) => input.options.includes(option)) !== false,
+      "Invalid multiselect default",
+    );
+    return;
+  }
   if (input.type === "choice") {
     yield unique(ctx, `${field}.options`, input.options);
     yield validate(
@@ -28,17 +52,19 @@ function* inputRules(ctx: Context, input: Input, index: number) {
     );
     return;
   }
-  yield checkPath(ctx, `${field}.destination.file`, input.destination.file);
-  yield validate(
-    ctx,
-    `${field}.destination.field`,
-    input.destination.field.length > 0 &&
-      input.destination.field.every(
-        (key) =>
-          typeof key !== "string" || !["__proto__", "prototype", "constructor"].includes(key),
-      ),
-    "Expected a nonempty field path without prototype keys",
-  );
+  if (input.destination !== undefined) {
+    yield checkPath(ctx, `${field}.destination.file`, input.destination.file);
+    yield validate(
+      ctx,
+      `${field}.destination.field`,
+      input.destination.field.length > 0 &&
+        input.destination.field.every(
+          (key) =>
+            typeof key !== "string" || !["__proto__", "prototype", "constructor"].includes(key),
+        ),
+      "Expected a nonempty field path without prototype keys",
+    );
+  }
   if (input.default !== undefined) {
     yield validate(
       ctx,
@@ -124,7 +150,13 @@ export function checkDeclaration(
 function* fileRules(ctx: Context, file: FileDeclaration, index: number) {
   const field = `files[${index}]`;
   yield checkPath(ctx, `${field}.source`, file.source);
-  yield checkPath(ctx, `${field}.target`, file.target);
+  yield checkPath(ctx, `${field}.target`, file.target.replaceAll(reference, "path"));
+  yield validate(
+    ctx,
+    field,
+    file.ifExists !== true || file.operation === "compose",
+    "ifExists requires compose",
+  );
   yield validate(
     ctx,
     `${field}.source`,

@@ -4,15 +4,22 @@ import { Effect, Schema } from "effect";
 import { applyEdits, modify, parse } from "jsonc-parser";
 
 import { safePath } from "../../../portable-path.ts";
+import { pointerKeys } from "../documents.ts";
 import { BundleError } from "./bundle-errors.ts";
 import { compare } from "./bundle-io.ts";
-import { choiceReference, choiceSegments } from "./bundle-native.ts";
-import type { BundleDeclaration, LoadedBundle, LoadedPolicy, NativeFile } from "./bundle-types.ts";
+import { reference, segments } from "./bundle-native.ts";
+import type {
+  Condition,
+  BundleDeclaration,
+  LoadedBundle,
+  LoadedPolicy,
+  NativeFile,
+} from "./bundle-types.ts";
 import {
   Answers,
   validateSources,
   qualifiedAnswers,
-  type Answer,
+  Answer,
   type SavedIntent,
 } from "./selections.ts";
 
@@ -50,6 +57,18 @@ function validateAnswer(
   field: string,
 ) {
   return Effect.gen(function* () {
+    if (input.type === "multiselect") {
+      yield* check(
+        bundle,
+        field,
+        Array.isArray(value) &&
+          value.length > 0 &&
+          new Set(value).size === value.length &&
+          value.every((entry: string) => input.options.includes(entry)),
+        `Input ${input.id} requires unique selections from: ${input.options.join(", ")}`,
+      );
+      return;
+    }
     if (input.type === "choice") {
       yield* check(
         bundle,
@@ -77,10 +96,32 @@ function validateAnswer(
   });
 }
 
+function suggestion(
+  bundle: LoadedBundle,
+  input: InputDeclaration,
+  saved: Answer | undefined,
+  suggest?: (input: InputDeclaration) => Effect.Effect<unknown>,
+) {
+  return Effect.gen(function* () {
+    const valid = (value: Answer) =>
+      Effect.isSuccess(validateAnswer(bundle, input, value, "suggestion"));
+    if (saved !== undefined && (yield* valid(saved))) {
+      return saved;
+    }
+    if (suggest !== undefined && input.suggestFrom !== undefined) {
+      const candidate = yield* suggest(input);
+      if (Schema.is(Answer)(candidate) && (yield* valid(candidate))) {
+        return candidate;
+      }
+    }
+    return input.default;
+  });
+}
 /** Enumerate selected bundles and dependencies; defaults and saved values are suggestions only. */
 export function enumerateInputs(
   policy: LoadedPolicy,
   previous?: SavedIntent,
+  suggest?: (input: InputDeclaration) => Effect.Effect<unknown>,
 ): Effect.Effect<readonly DeclaredInput[], BundleError> {
   return Effect.gen(function* () {
     const result: DeclaredInput[] = [];
@@ -92,13 +133,7 @@ export function enumerateInputs(
           bundle.key,
           input.id,
         );
-        const validSaved =
-          saved === undefined
-            ? false
-            : yield* validateAnswer(bundle, input, saved, "saved answers").pipe(
-                Effect.match({ onSuccess: () => true, onFailure: () => false }),
-              );
-        const initialValue = validSaved ? saved : input.default;
+        const initialValue = yield* suggestion(bundle, input, saved, suggest);
         result.push({
           bundle: bundle.key,
           source: bundle.source,
@@ -111,24 +146,13 @@ export function enumerateInputs(
   });
 }
 
-function bind(
-  file: NativeFile,
-  input: Exclude<InputDeclaration, { type: "choice" }>,
-  answer: Answer,
-): NativeFile {
-  if (file.format !== "json" && file.format !== "jsonc") {
-    return file;
+export function enabled(bundle: string, when: Condition | undefined, answers: Answers): boolean {
+  if (when === undefined) {
+    return true;
   }
-  const keys = input.destination.field;
-  const content = applyEdits(
-    file.content,
-    modify(file.content, [...keys], answer, {
-      formattingOptions: { insertSpaces: true, tabSize: 2 },
-    }),
-  );
-  const parsed: unknown = parse(content);
-  const value = Schema.decodeUnknownSync(Schema.Json)(parsed);
-  return { ...file, value, content };
+  const [owner, id] = when.input.includes(":") ? when.input.split(":") : [undefined, when.input];
+  const key = owner === undefined ? bundle : `${bundle.slice(0, bundle.indexOf(":"))}:${owner}`;
+  return answerAt(answers, key, id ?? "") === when.equals;
 }
 
 /** Require explicit typed answers for exactly the selected declarations; return content without writing. */
@@ -144,9 +168,13 @@ export function resolveInputs(
     })(supplied).pipe(
       Effect.mapError((cause) => new BundleError({ ...ctx, detail: cause.message })),
     );
-    const declared = yield* enumerateInputs(policy);
+    const declared = (yield* enumerateInputs(policy)).filter(({ bundle, input }) =>
+      enabled(bundle, input.when, answers),
+    );
     yield* validateSuppliedAnswers(policy, answers, declared);
-    const bundles = yield* Effect.forEach(policy.bundles, (bundle) => bindBundle(bundle, answers));
+    const bundles = yield* Effect.forEach(policy.bundles, (bundle) =>
+      bindBundle(bundle, answers, policy),
+    );
     // Rebuild the answer map from declarations: no empty namespaces or stale input history.
     const intendedAnswers: Record<string, Record<string, Answer>> = {};
     for (const { bundle, input } of declared) {
@@ -225,49 +253,88 @@ function validateSuppliedAnswers(
   });
 }
 
-function bindChoices(file: NativeFile, repository: string, answers: Answers): NativeFile {
-  const edits = choiceSegments(file).flatMap((segment) => {
-    const replacement = segment.content.replaceAll(
-      choiceReference,
-      (_token: string, owner: string, id: string) => {
-        const answer = answerAt(answers, `${repository}:${owner}`, id);
-        assert(typeof answer === "string");
-        return answer;
-      },
-    );
-    if (replacement === segment.content) {
-      return [];
+function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): NativeFile {
+  const get = (_token: string, owner: string, id: string) => {
+    const value = answerAt(answers, `${bundle.repository}:${owner}`, id);
+    if (value === undefined) {
+      throw new Error(`Missing active input ${owner}:${id}`);
     }
-    return [
-      { ...segment, content: file.format === "text" ? replacement : JSON.stringify(replacement) },
-    ];
-  });
-  if (edits.length === 0) {
-    return file;
+    return value;
+  };
+  const expand = (text: string) =>
+    text.replaceAll(reference, (token: string, owner: string, id: string) =>
+      String(get(token, owner, id)),
+    );
+  const path = expand(file.path);
+  if (!safePath(path) || path.toLowerCase() === ".buttons.json") {
+    throw new Error(`Unsafe target: ${path}`);
   }
-  const content = applyEdits(file.content, edits);
   if (file.format === "text") {
-    return { ...file, content };
+    return { ...file, path, content: expand(file.content) };
+  }
+  let content = file.content;
+  const omitted = Object.entries(file.fields)
+    .filter(([, field]) => !enabled(bundle.key, field.when, answers))
+    .map(([at]) => at);
+  const fields = Object.fromEntries(
+    Object.entries(file.fields).filter(
+      ([at]) => !omitted.some((parent) => at === parent || at.startsWith(`${parent}/`)),
+    ),
+  );
+  for (const at of omitted) {
+    content = applyEdits(content, modify(content, pointerKeys(at), undefined, {}));
+  }
+  const edits = segments({ ...file, content }).map((segment) => {
+    const [match] = segment.content.matchAll(reference);
+    const value =
+      match?.[0] === segment.content
+        ? get(match[0], match[1] ?? "", match[2] ?? "")
+        : expand(segment.content);
+    return { offset: segment.offset, length: segment.length, content: JSON.stringify(value) };
+  });
+  content = applyEdits(content, edits);
+  for (const input of bundle.declaration.inputs ?? []) {
+    if (
+      "destination" in input &&
+      input.destination.file === file.path &&
+      enabled(bundle.key, input.when, answers)
+    ) {
+      content = applyEdits(
+        content,
+        modify(content, [...input.destination.field], answerAt(answers, bundle.key, input.id), {}),
+      );
+    }
+  }
+  if (content === file.content) {
+    return { ...file, path, fields };
   }
   const parsed: unknown = parse(content);
-  return { ...file, content, value: Schema.decodeUnknownSync(Schema.Json)(parsed) };
+  return { ...file, path, fields, content, value: Schema.decodeUnknownSync(Schema.Json)(parsed) };
 }
-function bindBundle(bundle: LoadedBundle, answers: Answers) {
+function bindBundle(bundle: LoadedBundle, answers: Answers, policy: LoadedPolicy) {
   return Effect.try({
-    try: () => ({
-      ...bundle,
-      files: bundle.files.map((file) => {
-        let bound = bindChoices(file, bundle.repository, answers);
-        for (const input of bundle.declaration.inputs ?? []) {
-          if (input.type !== "choice" && input.destination.file === file.path) {
-            const answer = answerAt(answers, bundle.key, input.id);
-            assert(answer !== undefined);
-            bound = bind(bound, input, answer);
-          }
+    try: () => {
+      const files = bundle.files.flatMap((file) => {
+        const declaration = bundle.declaration.files?.find((item) => item.target === file.path);
+        if (
+          !enabled(bundle.key, declaration?.when, answers) ||
+          policy.bundles.some(
+            (other) =>
+              other.repository === bundle.repository && other.id === declaration?.unlessSelected,
+          )
+        ) {
+          return [];
         }
-        return bound;
-      }),
-    }),
+        return [bindFile(file, bundle, answers)];
+      });
+      if (new Set(files.map((file) => file.path)).size !== files.length) {
+        throw new Error("Duplicate resolved file target");
+      }
+      const notes = (bundle.declaration.notes ?? []).filter((note) =>
+        enabled(bundle.key, note.when, answers),
+      );
+      return { ...bundle, files, declaration: { ...bundle.declaration, notes } };
+    },
     catch: (cause) =>
       error(bundle, "inputs.destination", cause instanceof Error ? cause.message : String(cause)),
   });

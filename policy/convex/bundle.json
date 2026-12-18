@@ -8,9 +8,7 @@
       "target": ".oxfmtrc.json",
       "operation": "compose",
       "format": "json",
-      "fields": {
-        "/ignorePatterns": { "merge": "append-unique" }
-      }
+      "fields": { "/ignorePatterns": { "merge": "append-unique" } }
     },
     {
       "source": "files/.oxlintrc.json",
@@ -29,6 +27,79 @@
       "target": "package.json",
       "operation": "compose",
       "format": "json"
+    },
+    {
+      "source": "files/convex.json",
+      "target": "convex.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/$schema": { "mode": "seed" },
+        "/aiFiles/skills": { "when": { "input": "ai-files", "equals": true } }
+      }
+    },
+    {
+      "source": "files/tsconfig.json",
+      "target": "@@convex:functions-directory@@/tsconfig.json",
+      "operation": "compose",
+      "format": "jsonc",
+      "when": { "input": "manage-tsconfig", "equals": true },
+      "defaultMode": "seed",
+      "fields": {
+        "/compilerOptions/strict": { "mode": "replace" },
+        "/compilerOptions/strictNullChecks": { "mode": "replace" },
+        "/compilerOptions/noUncheckedIndexedAccess": { "mode": "replace" },
+        "/compilerOptions/exactOptionalPropertyTypes": { "mode": "replace" },
+        "/compilerOptions/noImplicitOverride": { "mode": "replace" },
+        "/compilerOptions/noImplicitReturns": { "mode": "replace" },
+        "/compilerOptions/noFallthroughCasesInSwitch": { "mode": "replace" },
+        "/compilerOptions/forceConsistentCasingInFileNames": { "mode": "replace" }
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "functions-directory",
+      "type": "path",
+      "prompt": "Where are your Convex functions located?",
+      "default": "convex",
+      "suggestFrom": { "file": "convex.json", "format": "json", "field": "/functions" }
+    },
+    {
+      "id": "ai-files",
+      "type": "boolean",
+      "prompt": "Enable Convex AI file prompts and update notices?",
+      "default": true,
+      "suggestFrom": {
+        "file": "convex.json",
+        "format": "json",
+        "field": "/aiFiles/enabled"
+      }
+    },
+    {
+      "id": "agents",
+      "type": "multiselect",
+      "prompt": "Which agents should receive Convex skills?",
+      "options": ["claude-code", "codex", "cursor", "opencode"],
+      "default": ["claude-code", "codex"],
+      "when": { "input": "ai-files", "equals": true },
+      "suggestFrom": {
+        "file": "convex.json",
+        "format": "json",
+        "field": "/aiFiles/skills/agents"
+      }
+    },
+    {
+      "id": "manage-tsconfig",
+      "type": "boolean",
+      "prompt": "Manage a separate TypeScript config for Convex functions?",
+      "default": true
+    }
+  ],
+  "notes": [
+    {
+      "message": "Run npx convex ai-files install to install the selected Convex skills.",
+      "when": { "input": "ai-files", "equals": true }
     }
   ]
 }

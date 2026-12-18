@@ -1,8 +1,8 @@
 import { Effect, Schema } from "effect";
 
-import { canonical, compare, isObject } from "../../policy/documents.ts";
+import { canonical, compare, fieldAt, isObject } from "../../policy/documents.ts";
 import type { LoadedBundle, NativeFile } from "../../policy/index.ts";
-import { field, fieldAt, merge, setField } from "./json-composition.ts";
+import { field, merge, setField } from "./json-composition.ts";
 import { conflict, PlanError } from "./plan-errors.ts";
 export { composeTarget } from "./json-composition.ts";
 
@@ -138,7 +138,11 @@ function addFile(files: Map<string, Contribution>, bundle: LoadedBundle, file: N
   }
   const a = previous.file;
   const source = `${previous.owners.join(", ")} and ${bundle.key} (${file.source})`;
-  if (a.operation !== file.operation || a.executable !== file.executable) {
+  if (
+    Boolean(a.ifExists) !== Boolean(file.ifExists) ||
+    a.operation !== file.operation ||
+    a.executable !== file.executable
+  ) {
     conflict(source, file.path, "Incompatible file operations or composition declarations");
   }
   let combined = file;

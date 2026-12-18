@@ -9,6 +9,37 @@
       "type": "choice",
       "options": ["node --run", "bun run", "npm run", "pnpm run", "yarn run"],
       "default": "node --run"
+    },
+    {
+      "id": "manage-tsconfig",
+      "prompt": "Manage TypeScript compiler settings?",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "id": "config",
+      "prompt": "Which TypeScript config should receive compiler settings? For project references, choose a leaf or shared base.",
+      "type": "path",
+      "default": "tsconfig.json",
+      "when": { "input": "typescript:manage-tsconfig", "equals": true }
+    },
+    {
+      "id": "typecheck",
+      "prompt": "How should CI check types? Use -b for project references.",
+      "type": "choice",
+      "options": ["tsc --noEmit", "tsc -b --noEmit"],
+      "default": "tsc --noEmit",
+      "suggestFrom": {
+        "file": "tsconfig.json",
+        "format": "jsonc",
+        "field": "/references/0",
+        "ifPresent": "tsc -b --noEmit"
+      },
+      "skipIfPresent": {
+        "file": "package.json",
+        "format": "json",
+        "field": "/scripts/typecheck"
+      }
     }
   ],
   "files": [
@@ -17,9 +48,7 @@
       "target": ".oxfmtrc.json",
       "operation": "compose",
       "format": "json",
-      "fields": {
-        "/ignorePatterns": { "merge": "append-unique" }
-      }
+      "fields": { "/ignorePatterns": { "merge": "append-unique" } }
     },
     {
       "source": "files/.oxlintrc.json",
@@ -45,6 +74,13 @@
         "/scripts/typecheck": { "mode": "seed" },
         "/scripts/check:ci": { "merge": "command-chain" }
       }
+    },
+    {
+      "source": "files/tsconfig.json",
+      "target": "@@typescript:config@@",
+      "operation": "compose",
+      "format": "jsonc",
+      "when": { "input": "typescript:manage-tsconfig", "equals": true }
     }
   ]
 }

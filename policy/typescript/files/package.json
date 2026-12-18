@@ -4,7 +4,7 @@
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings .",
     "lint:fix": "oxlint --fix --deny-warnings .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "@@typescript:typecheck@@",
     "check:ci": "@@typescript:script-runner@@ fmt:check && @@typescript:script-runner@@ lint && @@typescript:script-runner@@ typecheck"
   },
   "devDependencies": {

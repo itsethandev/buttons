@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { it, type TestContext } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { assertFails, encodeJson } from "../../../../tests/shared/assertions.ts";
+import { assertFails, encodeJson, json } from "../../../../tests/shared/assertions.ts";
 import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.ts";
 import { loadPreviousIntent } from "../../policy/index.ts";
 import type { SourceStore } from "../../sources/index.ts";
@@ -227,5 +227,107 @@ it.effect(
     const accepted = dialogue({ selections: { "example/fork": ["base"] } });
     yield* setup({ ...options, command: "update", sources, presentation: accepted.ui });
     assert.deepEqual((yield* loadPreviousIntent(f.project))?.sources[0]?.bundles, ["base"]);
+  }),
+);
+
+it.effect(
+  "answers drive suggestions, conditional fields and notes, and cleanup at the previous path",
+  Effect.fnUntraced(function* (t: TestContext) {
+    const f = yield* Effect.promise(() => fixture(t));
+    const when = { input: "enabled", equals: true };
+    const lookup = { file: "project.json", format: "jsonc", field: "/folder" };
+    yield* Effect.promise(async () => {
+      await f.write("base/files/config.json", {
+        folder: "@@base:folder@@",
+        enabled: "@@base:enabled@@",
+        tools: "@@base:tools@@",
+        strategy: "@@base:strategy@@",
+      });
+      await f.write("base/files/local.json", { managed: true });
+      await f.add("base", {
+        inputs: [
+          { id: "folder", prompt: "Folder", type: "path", default: "default", suggestFrom: lookup },
+          { id: "enabled", prompt: "Enable", type: "boolean", default: true },
+          {
+            id: "tools",
+            prompt: "Tools",
+            type: "multiselect",
+            options: ["a", "b"],
+            default: ["a"],
+            when,
+          },
+          {
+            id: "strategy",
+            prompt: "Strategy",
+            type: "choice",
+            options: ["single", "multi"],
+            default: "single",
+            suggestFrom: { ...lookup, field: "/items/0", ifPresent: "multi" },
+            skipIfPresent: { ...lookup, file: "config.json", field: "/strategy" },
+          },
+        ],
+        notes: [{ message: "Install tools", when }],
+        files: [
+          {
+            source: "files/config.json",
+            target: "config.json",
+            operation: "compose",
+            format: "json",
+            fields: { "/tools": { when }, "/strategy": { mode: "seed" } },
+          },
+          {
+            source: "files/local.json",
+            target: "@@base:folder@@/local.json",
+            operation: "compose",
+            format: "json",
+            when,
+          },
+        ],
+      });
+      await fs.writeFile(
+        path.join(f.project, "project.json"),
+        '// Project\n{"folder":"custom/","items":[{}]}',
+      );
+    });
+    const perform = Effect.fnUntraced(function* (answers: Record<string, boolean | string>) {
+      const d = dialogue({ selections: { "example/fork": ["base"] }, answers });
+      const report = yield* setup({
+        interactive: true,
+        command: "add",
+        repository: "example/fork",
+        projectRoot: f.project,
+        presentation: d.ui,
+        sources: f.store,
+      });
+      assert.ok(report.status === "completed");
+      return {
+        questions: d.questions,
+        notes: report.notes,
+        files: yield* Effect.promise(() => snapshot(f.project)),
+      };
+    });
+    const first = yield* perform({});
+    assert.equal(first.notes?.[0]?.message, "Install tools");
+    assert.deepEqual(json(first.files["config.json"] ?? ""), {
+      folder: "custom",
+      enabled: true,
+      tools: ["a"],
+      strategy: "multi",
+    });
+    yield* Effect.promise(() =>
+      fs.writeFile(path.join(f.project, "custom/local.json"), '{"keep":true,"managed":true}'),
+    );
+    const moved = yield* perform({ "example/fork:base/folder": "new" });
+    assert.deepEqual(json(moved.files["custom/local.json"] ?? ""), { keep: true });
+    assert.deepEqual(json(moved.files["new/local.json"] ?? ""), { managed: true });
+    const off = yield* perform({ "example/fork:base/enabled": false });
+    assert.deepEqual(off.questions, ["example/fork:base/folder", "example/fork:base/enabled"]);
+    assert.deepEqual(off.notes, []);
+    assert.deepEqual(json(off.files["config.json"] ?? ""), {
+      enabled: false,
+      folder: "new",
+      strategy: "multi",
+    });
+    assert.deepEqual(json(off.files["new/local.json"] ?? ""), {});
   }),
 );

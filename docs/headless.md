@@ -21,8 +21,8 @@ Create `setup.json` using the [setup configuration schema](../schemas/setup.sche
     {
       "repository": "author/policies",
       "commit": "0123456789abcdef0123456789abcdef01234567",
-      "bundles": ["typescript"],
-      "answers": { "typescript": { "script-runner": "bun run" } }
+      "bundles": ["checks"],
+      "answers": { "checks": { "runner": "bun run", "enabled": true, "tools": ["lint"] } }
     }
   ]
 }
@@ -30,7 +30,7 @@ Create `setup.json` using the [setup configuration schema](../schemas/setup.sche
 
 The commit above is illustrative; replace it with the discovered commit. Add another source object to mix repositories. Repository identities must be lowercase and unique. Empty bundle arrays mean no explicit selections; there is no implicit baseline. Dependencies are resolved within each source's pinned revision.
 
-Answers are source-local maps of bundle ID to input ID to typed value, for example `"answers": {"styles": {"stylesheet": "src/app.css"}}`. Supply every input for selected bundles and dependencies, including inputs with defaults. For `choice`, supply an exact string from the input's `options`. Unknown, deselected, missing, or invalid answers fail planning. Answers and plans are not secret storage.
+Answers are source-local maps of bundle ID to input ID to typed value, for example `"answers": {"styles": {"stylesheet": "src/app.css"}}`. Supply every active input for selected bundles and dependencies, even when setup would suggest a default or skip the prompt. Omit inputs whose `when` condition is false. For `choice`, supply an exact string from the input's `options`. For `multiselect`, supply a nonempty array of distinct options. Unknown, inactive, deselected, missing, or invalid answers fail planning. Answers and plans are not secret storage.
 
 You can use `.buttons.json` directly as the config. Buttons reads ownership from the target directory's `.buttons.json` even when using a separate config.
 

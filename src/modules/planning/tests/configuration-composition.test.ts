@@ -16,6 +16,7 @@ import {
 import { fixture } from "../../../../tests/shared/fixtures.ts";
 import { resolveInputs, loadPolicy } from "../../policy/index.ts";
 import { planProject } from "../index.ts";
+import { contribute, output, writeTarget } from "./composition-fixtures.ts";
 async function setup(t: Parameters<typeof fixture>[0], a: object, b: object, fields?: object) {
   const f = await fixture(t);
   for (const [id, value] of [
@@ -211,5 +212,44 @@ it.effect(
       }),
     );
     yield* assertFails(f.plan(), /selected ordinary contribution/);
+  }),
+);
+
+it.effect("JSONC edits preserve comments, local formatting, and trailing commas", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    yield* contribute(
+      f,
+      "policy",
+      { settings: { strict: true, added: true }, items: ["new"] },
+      { format: "jsonc", fields: { "/items": { merge: "append-unique" } } },
+    );
+    const content =
+      '// Header\r\n{\r\n\t"settings": {\r\n\t\t"strict" : false, // local, comment\r\n\t\t"keep":  1,\r\n\t},\r\n\t"items": [/*project*/ "old"],\r\n}\r\n';
+    yield* Effect.promise(() => fs.writeFile(path.join(f.project, "config.json"), content));
+    const plan = yield* planProject(f.project, yield* resolveInputs(yield* f.load(["policy"]), {}));
+    const after = plan.files.find((entry) => entry.path === "config.json")?.after;
+    assert.ok(after?.kind === "file");
+    assert.equal(
+      Buffer.from(after.base64, "base64").toString(),
+      content
+        .replace("false", "true")
+        .replace("1,", '1,\r\n\t\t"added": true,')
+        .replace('"old"]', '"old", "new" ]'),
+    );
+  }),
+);
+
+it.effect("an existing-only contribution never claims a field in a file created after setup", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    yield* contribute(f, "optional", { enabled: true }, { ifExists: true });
+    const selected = yield* resolveInputs(yield* f.load(["optional"]), {});
+    const plan = yield* planProject(f.project, selected);
+    assert.equal(plan.files.find((file) => file.path === "config.json")?.after.kind, "absent");
+    yield* writeTarget(f, { enabled: false });
+    assert.deepEqual(yield* output(f, [], selected.policy.bundles), { enabled: false });
+    assert.deepEqual(yield* output(f, ["optional"]), { enabled: true });
+    assert.deepEqual(yield* output(f, [], selected.policy.bundles), {});
   }),
 );

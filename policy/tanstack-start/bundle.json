@@ -8,18 +8,23 @@
       "target": ".oxfmtrc.json",
       "operation": "compose",
       "format": "json",
-      "fields": {
-        "/ignorePatterns": { "merge": "append-unique" }
-      }
+      "fields": { "/ignorePatterns": { "merge": "append-unique" } }
     },
     {
       "source": "files/.oxlintrc.json",
       "target": ".oxlintrc.json",
       "operation": "compose",
       "format": "json",
-      "fields": {
-        "/ignorePatterns": { "merge": "append-unique" }
-      }
+      "fields": { "/ignorePatterns": { "merge": "append-unique" } }
+    },
+    {
+      "source": "files/tsconfig.json",
+      "target": "@@typescript:config@@",
+      "operation": "compose",
+      "format": "jsonc",
+      "when": { "input": "typescript:manage-tsconfig", "equals": true },
+      "defaultMode": "seed",
+      "fields": { "/compilerOptions/verbatimModuleSyntax": { "mode": "replace" } }
     }
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "name": "Node.js runtime",
+  "description": "Seed TypeScript defaults for native Node.js execution",
+  "requires": ["typescript"],
+  "files": [
+    {
+      "source": "files/tsconfig.json",
+      "target": "@@typescript:config@@",
+      "operation": "compose",
+      "format": "jsonc",
+      "when": { "input": "typescript:manage-tsconfig", "equals": true },
+      "defaultMode": "seed",
+      "unlessSelected": "tanstack-start"
+    }
+  ]
+}
