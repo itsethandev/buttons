@@ -44,7 +44,7 @@ for (const operation of ["seed", "replace"] as const) {
         );
       }
       const resolved = yield* resolveInputs(yield* f.load(["automation"]), {});
-      const plan = yield* planProject(f.project, resolved, { manager: "npm" });
+      const plan = yield* planProject(f.project, resolved);
       for (const target of targets) {
         assert.equal(
           plan.files.find((file) => file.path === target)?.kind,
@@ -71,9 +71,7 @@ it.effect(
     }
     yield* Effect.promise(() => fs.writeFile(path.join(f.project, "doc.md"), "existing"));
     yield* assertFails(
-      planProject(f.project, yield* resolveInputs(yield* f.load(["one", "two"]), {}), {
-        manager: "npm",
-      }),
+      planProject(f.project, yield* resolveInputs(yield* f.load(["one", "two"]), {})),
       /Different complete-file/,
     );
   }),

@@ -15,17 +15,12 @@ import {
 import { selectionFilename } from "../../policy/index.ts";
 import { nodeApplicationFileSystem } from "../adapters.ts";
 import { OperationError, type ApplicationFileSystem } from "../operations.ts";
-/** Install the approved manifest on every application, without changing its requirements. */
-export interface ApplicationDependencies {
-  readonly install: (plan: ChangePlan) => Effect.Effect<void, OperationError>;
-}
 export interface ApplicationOptions {
   readonly approved?: boolean;
-  readonly dependencies: ApplicationDependencies;
   readonly fileSystem?: ApplicationFileSystem;
 }
 const Operation = Schema.Struct({
-  kind: Schema.Literals(["create-directory", "write-file", "remove-file", "install-dependencies"]),
+  kind: Schema.Literals(["create-directory", "write-file", "remove-file"]),
   path: Schema.String,
 });
 const Observed = Schema.Union([
@@ -38,7 +33,6 @@ const Report = Schema.Struct({
   status: Schema.Literals(["declined", "completed", "failed"]),
   completed: Schema.Array(Operation),
   incomplete: Schema.Array(Operation),
-  dependencyWork: Schema.Literals(["not-started", "started", "completed"]),
   notes: Schema.Array(BundleNote),
   failed: Schema.optionalKey(Operation),
   /** State observed after a failed file operation; unavailable means inspection also failed. */
@@ -51,7 +45,7 @@ export class ApplicationError extends Schema.TaggedError<
   ApplicationError,
   { readonly brand: unique symbol }
 >()("ApplicationError", {
-  phase: Schema.Literals(["validation", "filesystem", "dependencies"]),
+  phase: Schema.Literals(["validation", "filesystem"]),
   detail: Schema.String,
   report: Report,
 }) {
@@ -81,16 +75,16 @@ export function applyPlan(
   options: ApplicationOptions,
 ): Effect.Effect<ApplicationReport, ApplicationError> {
   return Effect.gen(function* () {
-    // Keep prior pins until configuration, cleanup, and dependency installation succeed.
+    // Publish pins and ownership only after all target writes succeed.
     const changed = plan.files.filter((file) => !same(file.before, file.after));
-    const install: ApplicationOperation = { kind: "install-dependencies", path: "package.json" };
+    const ordered = [
+      ...changed.filter((file) => file.path !== selectionFilename),
+      ...changed.filter((file) => file.path === selectionFilename),
+    ];
     const completed: ApplicationOperation[] = [];
-    const configuration = changed.filter((file) => file.path !== selectionFilename);
-    const intent = changed.filter((file) => file.path === selectionFilename);
-    let incomplete = [...configuration.map(operation), install, ...intent.map(operation)];
-    let dependencyWork: ApplicationReport["dependencyWork"] = "not-started";
+    let incomplete = ordered.map(operation);
     if (options.approved !== true) {
-      return { status: "declined", completed, incomplete, dependencyWork, notes: [] };
+      return { status: "declined", completed, incomplete, notes: [] };
     }
     const failure = (
       phase: ApplicationError["phase"],
@@ -110,16 +104,15 @@ export function applyPlan(
             !incomplete.some((entry) => entry.kind === failed.kind && entry.path === failed.path)
               ? [failed, ...incomplete]
               : [...incomplete],
-          dependencyWork,
           ...(failed !== undefined ? { failed } : {}),
           ...(observed !== undefined ? { observed } : {}),
           retry:
-            "Inspect the reported partial state, fix the failure, then build and approve a fresh plan. Already applied configuration remains; no rollback was performed. Run the selected package manager's install again to retry dependency installation.",
+            "Inspect the reported partial state, fix the failure, then build and approve a fresh plan. Already applied configuration remains; no rollback was performed.",
         },
       });
     yield* validatePlan(plan, failure);
     const fileSystem = options.fileSystem ?? nodeApplicationFileSystem;
-    for (const file of configuration) {
+    for (const file of ordered) {
       const currentOperation = operation(file);
       yield* applyFile(file, { root: plan.snapshot.root, fileSystem, completed, failure }).pipe(
         Effect.catch((cause) => reportFileFailure(cause, file, plan.snapshot.root, failure)),
@@ -127,23 +120,7 @@ export function applyPlan(
       completed.push(currentOperation);
       incomplete = incomplete.slice(1);
     }
-    dependencyWork = "started";
-    yield* options.dependencies
-      .install(plan)
-      .pipe(Effect.mapError((cause) => failure("dependencies", cause.message, install)));
-    dependencyWork = "completed";
-    completed.push(install);
-    incomplete = intent.map(operation);
-    // Advance source pins only after configuration and dependency installation succeed.
-    for (const file of intent) {
-      yield* applyFile(file, { root: plan.snapshot.root, fileSystem, completed, failure }).pipe(
-        Effect.catch((cause) => reportFileFailure(cause, file, plan.snapshot.root, failure)),
-      );
-      completed.push(operation(file));
-      incomplete = incomplete.slice(1);
-    }
-    incomplete = [];
-    return { status: "completed", completed, incomplete, dependencyWork, notes: plan.notes ?? [] };
+    return { status: "completed", completed, incomplete, notes: plan.notes ?? [] };
   });
 }
 

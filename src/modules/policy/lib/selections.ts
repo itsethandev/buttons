@@ -27,9 +27,20 @@ export const SourceConfig = Schema.Struct({
   answers: Schema.Record(Id, Schema.Record(Id, Answer)),
 });
 export type SourceConfig = typeof SourceConfig.Type;
+const Ownership = Schema.Struct({
+  created: Schema.optionalKey(Schema.Literal(true)),
+  /** Positions in the resolved pinned contribution, never in the editable target. */
+  items: Schema.optionalKey(
+    Schema.Array(Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0))),
+  ),
+});
+export type Ownership = typeof Ownership.Type;
 export const State = Schema.Struct({
   schemaVersion: Schema.Literal(2),
   sources: Schema.Array(SourceConfig),
+  managed: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Record(Schema.String, Ownership)),
+  ),
 });
 export type SavedIntent = typeof State.Type;
 
@@ -89,26 +100,6 @@ export function loadPreviousIntent(
     return exists
       ? yield* decodeSavedIntent(yield* readText({ bundle: "selections", source }), source)
       : undefined;
-  });
-}
-export function selectionContent(intent: SavedIntent): Effect.Effect<string, BundleError> {
-  return Effect.gen(function* () {
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(State, { space: 2 }))(
-      intent,
-    ).pipe(
-      Effect.mapError(
-        (cause) =>
-          new BundleError({
-            bundle: "selections",
-            source: selectionFilename,
-            field: "$",
-            detail: cause.message,
-          }),
-      ),
-    );
-    const content = `${encoded}\n`;
-    yield* decodeSavedIntent(content);
-    return content;
   });
 }
 export function qualifiedAnswers(sources: readonly SourceConfig[]): Answers {

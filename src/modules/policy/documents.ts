@@ -29,3 +29,18 @@ function ordered(value: JsonValue): JsonValue {
 }
 export const jsonContent = (value: JsonValue): string =>
   `${JSON.stringify(ordered(value), null, 2)}\n`;
+
+/** Only plain invocations. Quoting, expansion and control flow require a shell-specific parser. */
+export function commandSteps(value: JsonValue | undefined): string[] | undefined {
+  if (typeof value !== "string" || /[\r\n]/.test(value)) {
+    return undefined;
+  }
+  const steps = value.split("&&").map((step) => step.trim());
+  return steps.every(
+    (step) =>
+      /^[a-zA-Z0-9_./:@+-]+(?:[ \t]+[a-zA-Z0-9_./:@+=-]+)*$/.test(step) &&
+      !/^(?:cd|exit|exec|return|set|export|source|\.)(?:\s|$)/i.test(step),
+  )
+    ? steps
+    : undefined;
+}

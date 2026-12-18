@@ -39,9 +39,7 @@ async function setup(t: Parameters<typeof fixture>[0], a: object, b: object, fie
     await fs.writeFile(path.join(f.policy, id, "files/config.json"), JSON.stringify(value));
   }
   const plan = Effect.fnUntraced(function* () {
-    return yield* planProject(f.project, yield* resolveInputs(yield* f.load(["two", "one"]), {}), {
-      manager: "npm",
-    });
+    return yield* planProject(f.project, yield* resolveInputs(yield* f.load(["two", "one"]), {}));
   });
   return { ...f, plan };
 }
@@ -163,7 +161,7 @@ it.effect(
     yield* Effect.promise(() => f.add("two", { name: "Two", requires: ["one"], files }));
     const current = yield* f.load(["two"]);
     const resolved = yield* resolveInputs(current, {});
-    const initial = yield* planProject(f.project, resolved, { manager: "npm" });
+    const initial = yield* planProject(f.project, resolved);
     const after = initial.files.find((entry) => entry.path === "config.json")?.after;
     assert.ok(after?.kind === "file");
     assert.deepEqual(json(Buffer.from(after.base64, "base64").toString()), {
@@ -176,7 +174,6 @@ it.effect(
       f.project,
       yield* resolveInputs(yield* f.load(["one"]), {}),
       {
-        manager: "npm",
         previousBundles: current.bundles,
       },
     );
@@ -201,7 +198,6 @@ it.effect(
           },
           {},
         ),
-        { manager: "npm" },
       ),
       /Incompatible contributions/,
     );

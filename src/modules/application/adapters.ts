@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -7,12 +6,7 @@ import * as path from "node:path";
 import { Effect } from "effect";
 
 import { selectionFilename } from "../policy/index.ts";
-import {
-  OperationError,
-  type ApplicationFileSystem,
-  type CommandResult,
-  type ManagerOperations,
-} from "./operations.ts";
+import { OperationError, type ApplicationFileSystem } from "./operations.ts";
 
 const io = <A>(operation: () => Promise<A>) =>
   Effect.tryPromise({
@@ -85,34 +79,3 @@ export function createNodeApplicationFileSystem(
   };
 }
 export const nodeApplicationFileSystem = createNodeApplicationFileSystem();
-
-/** Native subprocess adapter, without a shell or interactive stdin. */
-export const nodeManagerOperations: ManagerOperations = {
-  run: (command, args, cwd) =>
-    io(
-      () =>
-        new Promise<CommandResult>((resolve, reject) => {
-          const child = spawn(command, args, {
-            cwd,
-            env: process.env,
-            stdio: ["ignore", "pipe", "pipe"],
-          });
-          let stdout = "",
-            stderr = "";
-          child.stdout.on("data", (data: Buffer) => {
-            stdout += data.toString();
-          });
-          child.stderr.on("data", (data: Buffer) => {
-            stderr += data.toString();
-          });
-          child.on("error", reject);
-          child.on("close", (code, signal) =>
-            resolve({
-              code: code ?? 1,
-              stdout,
-              stderr: stderr + (signal !== null ? `\nTerminated by ${signal}` : ""),
-            }),
-          );
-        }),
-    ),
-};

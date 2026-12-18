@@ -41,10 +41,7 @@ it.effect(
     yield* Effect.promise(() => fs.writeFile(testFile, "// test"));
     const config = path.join(f.root, "setup.json");
     yield* Effect.promise(() =>
-      fs.writeFile(
-        config,
-        encodeJson({ schemaVersion: 2, sources: [f.config()], packageManager: "npm" }),
-      ),
+      fs.writeFile(config, encodeJson({ schemaVersion: 2, sources: [f.config()] })),
     );
     const before = yield* Effect.promise(() => snapshot(f.project));
     const create = (name: string) =>
@@ -102,9 +99,7 @@ it.effect(
       [[{ ...f.config(), commit: "main" }], /exact policy commit/],
       [[f.config(), f.config()], /Duplicate/],
     ] as const) {
-      yield* Effect.promise(() =>
-        fs.writeFile(config, encodeJson({ schemaVersion: 2, sources, packageManager: "npm" })),
-      );
+      yield* Effect.promise(() => fs.writeFile(config, encodeJson({ schemaVersion: 2, sources })));
       yield* assertFails(
         savePlan({
           projectRoot: f.project,

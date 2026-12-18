@@ -1,11 +1,7 @@
 import { Effect } from "effect";
 
-import type { ApplicationDependencies } from "../../application/index.ts";
 import type { Answer } from "../../policy/index.ts";
 import type { SetupNotice, SetupPresentation } from "../index.ts";
-export const ready: ApplicationDependencies = {
-  install: () => Effect.void,
-};
 export function dialogue(
   options: {
     readonly selections?: Readonly<Record<string, readonly string[]>>;
@@ -38,7 +34,6 @@ export function dialogue(
           "",
       );
     },
-    manager: () => Effect.succeed("npm"),
     confirm: () => Effect.succeed(options.approve ?? true),
     note: (notice) => {
       notes.push(notice);

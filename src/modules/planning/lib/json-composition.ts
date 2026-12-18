@@ -1,20 +1,18 @@
 import { canonical, isArray, isObject, type JsonObject } from "../../policy/documents.ts";
-import type { JsonValue, NativeFile } from "../../policy/index.ts";
-import { PlanError } from "./plan-errors.ts";
+import type { JsonValue, NativeFile, Ownership } from "../../policy/index.ts";
+import { conflict } from "./plan-errors.ts";
+import { append, withdraw, type MergeContext } from "./sequences.ts";
 
-export function conflict(source: string, at: string, detail: string): never {
-  throw new PlanError({ source, field: at, detail });
-}
 const pointer = (parent: string, key: string) =>
   `${parent}/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
-const keys = (at: string) =>
+const pointerKeys = (at: string) =>
   at
     .slice(1)
     .split("/")
     .map((key) => key.replaceAll("~1", "/").replaceAll("~0", "~"));
 export function fieldAt(value: JsonValue, at: string): JsonValue | undefined {
   let result = value;
-  for (const key of keys(at)) {
+  for (const key of pointerKeys(at)) {
     let next: JsonValue | undefined;
     if (isObject(result) && Object.hasOwn(result, key)) {
       next = result[key];
@@ -66,15 +64,11 @@ export function setField(
     }
     return { ...node, [key]: rest.length === 0 ? replacement : set(node[key], rest) };
   };
-  return set(value, keys(at));
+  return set(value, pointerKeys(at));
 }
-const unique = (values: readonly JsonValue[]) =>
-  values.filter(
-    (entry, index) => values.findIndex((other) => canonical(other) === canonical(entry)) === index,
-  );
-export interface MergeContext {
-  readonly fields: NativeFile["fields"];
-  readonly source: string;
+export interface OwnershipChanges {
+  readonly previous: Readonly<Record<string, Ownership>>;
+  readonly next: Record<string, Ownership>;
 }
 const indexed = (
   value: JsonValue,
@@ -108,8 +102,9 @@ export function merge(a: JsonValue, b: JsonValue, context: MergeContext, at = ""
     }
     return result;
   }
-  if (context.fields[at]?.merge === "append-unique" && isArray(a) && isArray(b)) {
-    return unique([...a, ...b]);
+  const strategy = context.fields[at]?.merge;
+  if (strategy !== undefined) {
+    return append(a, b, context, at).value;
   }
   const positions = indexed(a, context.fields, at);
   if (positions !== undefined && isArray(b)) {
@@ -126,12 +121,13 @@ export function merge(a: JsonValue, b: JsonValue, context: MergeContext, at = ""
 }
 /** Remove only declared leaves/items, without retaining an output baseline. */
 interface Cleanup {
+  readonly ownership: OwnershipChanges;
   readonly prior: NativeFile;
   readonly current: NativeFile | undefined;
 }
 function subtractObject(target: JsonObject, prior: JsonObject, context: Cleanup, at: string) {
   const result: Record<string, JsonValue> = { ...target };
-  let removed = false;
+
   for (const [key, value] of Object.entries(prior)) {
     const current = Object.hasOwn(result, key) ? result[key] : undefined;
     if (current === undefined) {
@@ -140,12 +136,13 @@ function subtractObject(target: JsonObject, prior: JsonObject, context: Cleanup,
     const next = subtract(current, value, context, pointer(at, key));
     if (next === undefined) {
       delete result[key];
-      removed = true;
     } else {
       result[key] = next;
     }
   }
-  return Object.keys(result).length === 0 && removed ? undefined : result;
+  return Object.keys(result).length === 0 && context.ownership.previous[at]?.created
+    ? undefined
+    : result;
 }
 function handedOff(current: NativeFile | undefined, prior: JsonValue, at: string) {
   if (current === undefined || current.format === "text" || current.fields[at]?.mode !== "seed") {
@@ -167,65 +164,104 @@ function subtract(
   if (handedOff(context.current, prior, at)) {
     return target;
   }
-  if (isObject(prior) && isObject(target)) {
-    return subtractObject(target, prior, context, at);
+  if (isObject(prior)) {
+    return isObject(target) ? subtractObject(target, prior, context, at) : target;
   }
   const positions = indexed(prior, context.prior.fields, at);
-  if (positions !== undefined && isArray(target)) {
+  if (positions !== undefined) {
+    if (!isArray(target)) {
+      return target;
+    }
     const remaining = target.map((value, index) => {
       const old = positions[index];
       return old === undefined ? value : subtract(value, old, context, `${at}/${index}`);
     });
-    return remaining.every((value) => value === undefined)
+    return context.ownership.previous[at]?.created &&
+      remaining.every((value) => value === undefined)
       ? undefined
       : target.map((value, index) => {
           const kept = remaining[index];
           return kept === undefined ? value : kept;
         });
   }
-  if (context.prior.fields[at]?.mode === "seed") {
+  const settings = context.prior.fields[at];
+  if (settings?.mode === "seed") {
     return target;
   }
-  if (context.prior.fields[at]?.merge === "append-unique" && isArray(target) && isArray(prior)) {
-    return target.filter((item) => !prior.some((old) => canonical(old) === canonical(item)));
+  if (settings?.merge === undefined) {
+    return undefined;
   }
-  return undefined;
+  return withdraw(
+    target,
+    prior,
+    {
+      strategy: settings.merge,
+      source: context.prior.source,
+      owned: context.ownership.previous[at],
+    },
+    at,
+  );
+}
+interface Overlay {
+  file: NativeFile;
+  ownership: OwnershipChanges;
 }
 function overlayPositions(
   target: JsonValue | undefined,
   selected: readonly JsonValue[],
-  file: NativeFile,
+  context: Overlay,
   at: string,
 ): JsonValue {
   const result = isArray(target) ? [...target] : [];
   selected.forEach((value, index) => {
-    result[index] = overlay(result[index], value, file, `${at}/${index}`);
+    result[index] = overlay(result[index], value, context, `${at}/${index}`);
   });
   return result;
+}
+function recordContainer(
+  { file, ownership }: Overlay,
+  at: string,
+  target: JsonValue | undefined,
+  selected: JsonValue,
+) {
+  const container =
+    isObject(selected) ||
+    indexed(selected, file.fields, at) !== undefined ||
+    file.fields[at]?.merge !== undefined;
+  if (at !== "" && container && (target === undefined || ownership.previous[at]?.created)) {
+    ownership.next[at] = { created: true };
+  }
 }
 function overlay(
   target: JsonValue | undefined,
   selected: JsonValue,
-  file: NativeFile,
+  context: Overlay,
   at = "",
 ): JsonValue {
+  const { file, ownership } = context;
+  const strategy = file.fields[at]?.merge;
+  const positions = indexed(selected, file.fields, at);
+  recordContainer(context, at, target, selected);
   if ((target === undefined || isObject(target)) && isObject(selected)) {
     const result: Record<string, JsonValue> = { ...target };
     for (const [key, value] of Object.entries(selected)) {
       const previous = Object.hasOwn(result, key) ? result[key] : undefined;
-      result[key] = overlay(previous, value, file, pointer(at, key));
+      result[key] = overlay(previous, value, context, pointer(at, key));
     }
     return result;
   }
-  const positions = indexed(selected, file.fields, at);
   if (positions !== undefined) {
-    return overlayPositions(target, positions, file, at);
+    return overlayPositions(target, positions, context, at);
   }
   if (target !== undefined && file.fields[at]?.mode === "seed") {
     return target;
   }
-  if (file.fields[at]?.merge === "append-unique" && isArray(selected)) {
-    return unique([...(isArray(target) ? target : []), ...selected]);
+  if (strategy !== undefined) {
+    const { value, added } = append(target, selected, file, at);
+    if (added.length > 0) {
+      ownership.next[at] = { ...ownership.next[at], items: added };
+    }
+    return value;
   }
   return selected;
 }
@@ -266,6 +302,7 @@ function composing(
 }
 export function composeTarget(
   target: JsonValue,
+  ownership: OwnershipChanges,
   current?: NativeFile,
   prior?: NativeFile,
 ): JsonObject {
@@ -281,10 +318,10 @@ export function composeTarget(
     checkStructure(target, current.value, current);
   }
   if (composing(prior)) {
-    result = subtract(result, prior.value, { prior, current }) ?? {};
+    result = subtract(result, prior.value, { prior, current, ownership }) ?? {};
   }
   if (composing(current)) {
-    result = overlay(result, current.value, current);
+    result = overlay(result, current.value, { file: current, ownership });
   }
   if (!isObject(result)) {
     return conflict(current?.source ?? "target", "$", "Compose contributions must be objects");

@@ -214,7 +214,6 @@ for (const relative of [
   ".git/config",
   "C:\\bad",
   ".buttons.json",
-  "package.json",
 ]) {
   it.effect(
     `unsafe or reserved target ${relative}`,
@@ -226,7 +225,7 @@ for (const relative of [
           files: [{ source: "files/x", target: relative, operation: "replace" }],
         }),
       );
-      yield* assertFails(f.load(["bad"]), /safe|dedicated/);
+      yield* assertFails(f.load(["bad"]), /safe|reserved/);
     }),
   );
 }

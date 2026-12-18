@@ -1,13 +1,6 @@
 {
   "name": "Husky pre-commit",
   "description": "Check working-tree formatting and lint before commits; never fix or stage files",
-  "scripts": {
-    "postinstall": "husky",
-    "check:precommit": "node --run fmt:check && node --run lint"
-  },
-  "devDependencies": {
-    "husky": "9.1.7"
-  },
   "requires": ["typescript"],
   "files": [
     {
@@ -15,6 +8,16 @@
       "target": ".husky/pre-commit",
       "operation": "replace",
       "executable": true
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/scripts/check:precommit": { "merge": "command-chain" }
+      }
     }
-  ]
+  ],
+  "note": "After installing dependencies, run the local husky command once in each checkout to enable Git hooks."
 }

@@ -1,11 +1,6 @@
 import { Effect } from "effect";
 
-import {
-  planProject,
-  type ChangePlan,
-  type PackageManager,
-  type PlanError,
-} from "../../planning/index.ts";
+import { planProject, type ChangePlan, type PlanError } from "../../planning/index.ts";
 import { compare } from "../../policy/documents.ts";
 import {
   BundleError,
@@ -62,7 +57,6 @@ export function prepareSetupPlan(options: {
   readonly projectRoot: string;
   readonly policy: LoadedPolicy;
   readonly answers: unknown;
-  readonly manager: PackageManager;
   readonly previous: SavedIntent | undefined;
   readonly sources: SourceStore;
 }): Effect.Effect<ChangePlan, BundleError | PlanError> {
@@ -75,7 +69,7 @@ export function prepareSetupPlan(options: {
         .policy.bundles;
     }
     return yield* planProject(options.projectRoot, resolved, {
-      manager: options.manager,
+      managed: options.previous?.managed,
       previousBundles,
     });
   });

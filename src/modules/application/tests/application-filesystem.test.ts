@@ -10,22 +10,15 @@ import { snapshot } from "../../../../tests/shared/fixtures.ts";
 import { loadPreviousIntent, selectionFilename } from "../../policy/index.ts";
 import { nodeApplicationFileSystem } from "../adapters.ts";
 import { applyPlan, ApplicationError, OperationError } from "../index.ts";
-import { noInstall, setup, failure } from "./application-fixtures.ts";
+import { setup, failure } from "./application-fixtures.ts";
 it.effect(
   "filesystem failure reports completed files, observed partial bytes/mode, stops and recovers by replanning",
   Effect.fnUntraced(function* (t: TestContext) {
     const f = yield* Effect.promise(() => setup(t));
     const plan = yield* f.plan();
-    let installed = false;
     const error = yield* failure(
       applyPlan(plan, {
         approved: true,
-        dependencies: {
-          install: () =>
-            Effect.sync(() => {
-              installed = true;
-            }),
-        },
         fileSystem: {
           ...nodeApplicationFileSystem,
           writeFile: (destination, state, create) =>
@@ -42,9 +35,6 @@ it.effect(
       }),
     );
     assert.ok(Schema.is(ApplicationError)(error));
-    assert.equal(error.phase, "filesystem");
-    assert.equal(installed, false);
-    assert.equal(error.report.dependencyWork, "not-started");
     assert.deepEqual(error.report.completed, []);
     assert.equal(error.report.failed?.path, ".oxfmtrc.json");
     assert.deepEqual(error.report.observed, {
@@ -56,7 +46,7 @@ it.effect(
     assert.match(defined(error.report.retry), /fresh plan/);
     assert.equal(yield* loadPreviousIntent(f.project), undefined);
     const retry = yield* f.plan();
-    yield* applyPlan(retry, { approved: true, dependencies: noInstall });
+    yield* applyPlan(retry, { approved: true });
     assert.equal(
       yield* Effect.promise(() => fs.readFile(path.join(f.project, ".oxfmtrc.json"), "utf8")),
       "{}\n",
@@ -71,7 +61,7 @@ it.effect(
     const plan = yield* f.plan();
     yield* Effect.promise(() => fs.symlink(f.root, path.join(f.project, "nested")));
     const before = yield* Effect.promise(() => snapshot(f.project));
-    const error = yield* failure(applyPlan(plan, { approved: true, dependencies: noInstall }));
+    const error = yield* failure(applyPlan(plan, { approved: true }));
     assert.equal(error.phase, "validation");
     assert.deepEqual(error.report.completed, []);
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
@@ -82,10 +72,7 @@ it.effect(
     yield* Effect.promise(() =>
       fs.symlink(path.join(f.project, "package.json"), path.join(f.project, ".oxlintrc.json")),
     );
-    assert.equal(
-      (yield* failure(applyPlan(plan, { approved: true, dependencies: noInstall }))).phase,
-      "validation",
-    );
+    assert.equal((yield* failure(applyPlan(plan, { approved: true }))).phase, "validation");
   }),
 );
 it.effect(
@@ -96,7 +83,6 @@ it.effect(
     const error = yield* failure(
       applyPlan(yield* f.plan(), {
         approved: true,
-        dependencies: noInstall,
         fileSystem: {
           ...nodeApplicationFileSystem,
           createDirectory: (destination) =>
@@ -135,7 +121,7 @@ it.effect(
     yield* Effect.promise(() =>
       assert.rejects(fs.stat(path.join(f.project, "tools/deep")), { code: "ENOENT" }),
     );
-    yield* applyPlan(yield* f.plan(), { approved: true, dependencies: noInstall });
+    yield* applyPlan(yield* f.plan(), { approved: true });
   }),
 );
 it.effect(
@@ -156,7 +142,6 @@ it.effect(
     const error = yield* failure(
       applyPlan(yield* f.plan(undefined, { previousBundles: prior.bundles }), {
         approved: true,
-        dependencies: noInstall,
         fileSystem: {
           ...nodeApplicationFileSystem,
           removeFile: () => Effect.fail(new OperationError({ detail: "Removal denied" })),
@@ -168,7 +153,6 @@ it.effect(
     assert.equal(typeof error.report.observed === "object" && error.report.observed.kind, "file");
     assert.deepEqual(error.report.incomplete, [
       { kind: "remove-file", path: "prettier.config.js" },
-      { kind: "install-dependencies", path: "package.json" },
       { kind: "write-file", path: selectionFilename },
     ]);
     assert.equal(
@@ -186,7 +170,6 @@ it.effect(
     const error = yield* failure(
       applyPlan(yield* f.plan(), {
         approved: true,
-        dependencies: noInstall,
         fileSystem: {
           ...nodeApplicationFileSystem,
           writeFile: (destination, state, create) =>
@@ -218,7 +201,6 @@ it.effect(
     const error = yield* failure(
       applyPlan(plan, {
         approved: true,
-        dependencies: noInstall,
         fileSystem: {
           ...nodeApplicationFileSystem,
           writeFile: (destination, state, create) =>

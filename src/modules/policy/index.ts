@@ -17,6 +17,7 @@ export {
   selectionFilename,
   type Answer,
   type SavedIntent,
+  type Ownership,
 } from "./lib/selections.ts";
 export type {
   BundleDeclaration,

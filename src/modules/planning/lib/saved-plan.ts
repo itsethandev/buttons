@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { Effect, Schema } from "effect";
 
 import { OperationError } from "../../../operation-error.ts";
-import { BundleNote, PackageManager, type ChangePlan } from "../plan.ts";
+import { BundleNote, type ChangePlan } from "../plan.ts";
 import type { PlanError } from "./plan-errors.ts";
 import { assertTargetUnchanged } from "./target-snapshot.ts";
 
@@ -13,11 +13,10 @@ const FileState = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("absent") }),
   Schema.Struct({ kind: Schema.Literal("file"), base64: Schema.String, mode: Schema.Finite }),
 ]);
-const Kind = Schema.Literals(["creation", "addition", "replacement", "removal", "noop"]);
+const Kind = Schema.Literals(["creation", "replacement", "removal", "noop"]);
 const SavedPlan = Schema.Struct({
-  schemaVersion: Schema.Literal(2),
+  schemaVersion: Schema.Literal(3),
   generator: Schema.String,
-  manager: PackageManager,
   plan: Schema.Struct({
     sources: Schema.Array(Schema.Struct({ repository: Schema.String, commit: Schema.String })),
     bundles: Schema.Array(
@@ -40,16 +39,6 @@ const SavedPlan = Schema.Struct({
         kind: Kind,
         conflict: Schema.Boolean,
         reasons: Schema.Array(Schema.String),
-      }),
-    ),
-    packageEntries: Schema.Array(
-      Schema.Struct({
-        section: Schema.Literals(["dependencies", "devDependencies", "scripts"]),
-        name: Schema.String,
-        before: Schema.NullOr(Schema.String),
-        after: Schema.NullOr(Schema.String),
-        kind: Kind,
-        conflict: Schema.Boolean,
       }),
     ),
     requiresConfirmation: Schema.Boolean,
@@ -109,16 +98,15 @@ function fingerprint(packageRoot: string) {
 
 export function writeSavedPlan(
   plan: ChangePlan,
-  options: { readonly manager: PackageManager; readonly packageRoot: string; readonly out: string },
+  options: { readonly packageRoot: string; readonly out: string },
 ): Effect.Effect<
   { readonly saved: SavedPlan; readonly output: string },
   OperationError | PlanError
 > {
   return Effect.gen(function* () {
     const saved: SavedPlan = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       generator: yield* fingerprint(options.packageRoot),
-      manager: options.manager,
       plan: {
         ...plan,
         sources: plan.sources ?? [],
@@ -147,9 +135,7 @@ function writePlanFile(saved: SavedPlan, requested: string) {
         );
       })
     ) {
-      return yield* fail(
-        "Plan output must not overlap a target configuration or package-manager file",
-      );
+      return yield* fail("Plan output must not overlap a target configuration file");
     }
     yield* assertTargetUnchanged(saved.plan.snapshot);
     // Never truncate an existing config, project file, or previously approved plan.

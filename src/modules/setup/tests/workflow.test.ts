@@ -10,7 +10,7 @@ import { fixture, revision, snapshot } from "../../../../tests/shared/fixtures.t
 import { loadPreviousIntent } from "../../policy/index.ts";
 import type { SourceStore } from "../../sources/index.ts";
 import { Cancelled, setup } from "../index.ts";
-import { dialogue, ready } from "./workflow-fixtures.ts";
+import { dialogue } from "./workflow-fixtures.ts";
 it.effect(
   "first use does not select an implicit policy",
   Effect.fnUntraced(function* (t: TestContext) {
@@ -22,7 +22,6 @@ it.effect(
       projectRoot: f.project,
       presentation: d.ui,
       sources: f.store,
-      dependencies: () => ready,
     });
     assert.equal(report.status, "no-sources");
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
@@ -59,7 +58,6 @@ it.effect(
         projectRoot: f.project,
         presentation: d.ui,
         sources: store,
-        dependencies: () => ready,
         ...(command === undefined ? {} : { command }),
         ...(repository === undefined ? {} : { repository }),
       });
@@ -107,7 +105,6 @@ it.effect(
       repository: "example/fork",
       sources: f.store,
       presentation: d.ui,
-      dependencies: () => ready,
     });
     assert.equal(d.shown[0]?.ids.includes("shared"), false);
     assert.ok(
@@ -134,7 +131,6 @@ it.effect(
       repository: "example/fork",
       sources: f.store,
       presentation: d.ui,
-      dependencies: () => ready,
     };
     assert.equal((yield* setup(options)).status, "declined");
     yield* assertFails(setup({ ...options, interactive: false }), /terminal/);
@@ -142,46 +138,6 @@ it.effect(
       setup({ ...options, presentation: { ...d.ui, choices: () => Effect.fail(new Cancelled()) } }),
     );
     assert.deepEqual(yield* Effect.promise(() => snapshot(f.project)), before);
-  }),
-);
-it.effect(
-  "a failed install leaves saved revisions unchanged",
-  Effect.fnUntraced(function* (t: TestContext) {
-    const f = yield* Effect.promise(() => fixture(t));
-    const d = dialogue({ selections: { "example/fork": ["base"] } });
-    const options = {
-      interactive: true,
-      projectRoot: f.project,
-      command: "add" as const,
-      repository: "example/fork",
-      sources: f.store,
-      presentation: d.ui,
-      dependencies: () => ready,
-    };
-    yield* setup(options);
-    const prior = yield* Effect.promise(() =>
-      fs.readFile(path.join(f.project, ".buttons.json"), "utf8"),
-    );
-    const store: SourceStore = {
-      resolve: (repository, commit) =>
-        Effect.succeed({ repository, commit: commit ?? "b".repeat(40), root: f.policy }),
-    };
-    const { OperationError } = yield* Effect.promise(() => import("../../application/index.ts"));
-    yield* assertFails(
-      setup({
-        ...options,
-        command: "update",
-        sources: store,
-        dependencies: () => ({
-          install: () => Effect.fail(new OperationError({ detail: "install failed" })),
-        }),
-      }),
-      /install failed/,
-    );
-    assert.equal(
-      yield* Effect.promise(() => fs.readFile(path.join(f.project, ".buttons.json"), "utf8")),
-      prior,
-    );
   }),
 );
 it.effect(
@@ -211,7 +167,6 @@ it.effect(
       projectRoot: f.project,
       sources: f.store,
       presentation: first.ui,
-      dependencies: () => ready,
     };
     yield* setup({ ...options, command: "add", repository: "example/fork" });
     const next = dialogue();
@@ -238,7 +193,6 @@ it.effect(
       projectRoot: f.project,
       sources: f.store,
       presentation: first.ui,
-      dependencies: () => ready,
     };
     yield* setup({ ...options, command: "add", repository: "example/fork" });
     const nextRoot = path.join(f.root, "next-policy");

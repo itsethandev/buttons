@@ -84,6 +84,8 @@ export async function fixture({
   };
   await add("base", {
     name: "TypeScript",
+  });
+  await write("base/files/package.json", {
     scripts: { check: "oxlint ." },
     devDependencies: { oxlint: "1.0.0" },
   });

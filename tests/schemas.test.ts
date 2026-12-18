@@ -18,7 +18,7 @@ const intent = {
 const encodedIntent = JSON.stringify(intent);
 
 it.effect(
-  "published schemas describe source-pinned state, headless manager selection, and uniform bundles",
+  "published schemas describe source-pinned state, headless selection, and uniform bundles",
   () =>
     Effect.gen(function* () {
       const ajv = new Ajv2020({ strict: true, allErrors: true, allowUnionTypes: true });
@@ -34,12 +34,8 @@ it.effect(
         false,
       );
       const setup = ajv.compile(json(yield* readSchema("setup.schema.json")));
-      assert.equal(
-        setup({ ...intent, packageManager: "pnpm" }),
-        true,
-        ajv.errorsText(setup.errors),
-      );
-      assert.equal(setup({ ...intent, packageManager: "unsupported" }), false);
+      assert.equal(setup(intent), true, ajv.errorsText(setup.errors));
+      assert.equal(setup({ ...intent, packageManager: "npm" }), false);
       const bundle = ajv.compile(json(yield* readSchema("bundle.schema.json")));
       const declaration = {
         name: "Checks",

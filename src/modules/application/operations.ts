@@ -16,16 +16,3 @@ export interface ApplicationFileSystem {
   ) => Effect.Effect<void, OperationError>;
   readonly removeFile: (absolutePath: string) => Effect.Effect<void, OperationError>;
 }
-export interface CommandResult {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
-}
-/** No shell; cwd is always the selected package root. */
-export interface ManagerOperations {
-  readonly run: (
-    command: string,
-    args: readonly string[],
-    cwd: string,
-  ) => Effect.Effect<CommandResult, OperationError>;
-}

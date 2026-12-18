@@ -4,7 +4,13 @@ import { TextDecoder } from "node:util";
 import { Effect, Schema } from "effect";
 
 import { canonical, compare, json, jsonContent } from "../../policy/documents.ts";
-import type { JsonValue, ResolvedInputs } from "../../policy/index.ts";
+import {
+  State,
+  selectionFilename,
+  type Ownership,
+  type JsonValue,
+  type ResolvedInputs,
+} from "../../policy/index.ts";
 import type {
   ChangeKind,
   ChangePlan,
@@ -14,7 +20,7 @@ import type {
   TargetSnapshot,
 } from "../plan.ts";
 import { collectFiles, composeTarget, orderedBundles, type Contribution } from "./composition.ts";
-import { planManifest } from "./manifest-planning.ts";
+import type { OwnershipChanges } from "./json-composition.ts";
 import { PlanError } from "./plan-errors.ts";
 import { readTargetSnapshot } from "./target-snapshot.ts";
 const equal = (a: FileState, b: FileState) => JSON.stringify(a) === JSON.stringify(b);
@@ -25,7 +31,11 @@ function state(content: string, before: FileState, executable: boolean): FileSta
   }
   return { kind: "file", base64: Buffer.from(content).toString("base64"), mode };
 }
-function decode(source: string, file: FileState): Effect.Effect<JsonValue, PlanError> {
+function decode(
+  source: string,
+  file: FileState,
+  comments: boolean,
+): Effect.Effect<JsonValue, PlanError> {
   return Effect.gen(function* () {
     if (file.kind === "absent") {
       return {};
@@ -35,7 +45,7 @@ function decode(source: string, file: FileState): Effect.Effect<JsonValue, PlanE
         new TextDecoder("utf8", { fatal: true }).decode(Buffer.from(file.base64, "base64")),
       catch: (cause) => new PlanError({ source, field: "$", detail: String(cause) }),
     });
-    return yield* json({ bundle: "target", source }, content, source !== "package.json").pipe(
+    return yield* json({ bundle: "target", source }, content, comments).pipe(
       Effect.mapError(
         (cause) => new PlanError({ source, field: cause.field, detail: cause.detail }),
       ),
@@ -51,16 +61,17 @@ function kind(before: FileState, after: FileState): ChangeKind {
   }
   return after.kind === "absent" ? "removal" : "replacement";
 }
-function composeFile(
-  relative: string,
-  before: FileState,
-  current?: Contribution,
-  prior?: Contribution,
-) {
+interface Target {
+  readonly relative: string;
+  readonly before: FileState;
+  readonly current: Contribution | undefined;
+  readonly prior: Contribution | undefined;
+}
+function composeFile({ relative, before, current, prior }: Target, ownership: OwnershipChanges) {
   return Effect.gen(function* () {
-    const original = yield* decode(relative, before);
+    const original = yield* decode(relative, before, (current ?? prior)?.file.format === "jsonc");
     const output = yield* Effect.try({
-      try: () => composeTarget(original, current?.file, prior?.file),
+      try: () => composeTarget(original, ownership, current?.file, prior?.file),
       catch: (cause) =>
         Schema.is(PlanError)(cause)
           ? cause
@@ -76,11 +87,10 @@ function composeFile(
   });
 }
 function contributionState(
-  relative: string,
-  before: FileState,
-  current?: Contribution,
-  prior?: Contribution,
+  target: Target,
+  ownership: OwnershipChanges,
 ): Effect.Effect<FileState, PlanError> {
+  const { before, current, prior } = target;
   if (current?.file.operation === "seed") {
     return Effect.succeed(
       before.kind === "absent"
@@ -92,52 +102,60 @@ function contributionState(
     return Effect.succeed(state(current.file.content, before, current.file.executable));
   }
   if (current?.file.operation === "compose" || prior?.file.operation === "compose") {
-    return composeFile(relative, before, current, prior);
+    return composeFile(target, ownership);
   }
   return Effect.succeed(prior?.file.operation === "replace" ? { kind: "absent" } : before);
 }
-type Manifest = Effect.Success<ReturnType<typeof planManifest>>;
 function planFiles(
   snapshot: TargetSnapshot,
   selected: ReadonlyMap<string, Contribution>,
   prior: ReadonlyMap<string, Contribution>,
-  output: {
-    readonly selection: ResolvedInputs["selectionFile"];
-    readonly manifest: Manifest;
-  },
+  { intent, previous }: { intent: ResolvedInputs["intent"]; previous: PlanOptions["managed"] },
 ) {
   return Effect.gen(function* () {
-    const { selection, manifest } = output;
     const files: FileChange[] = [];
-    for (const [relative, before] of Object.entries(snapshot.files)) {
-      const current = selected.get(relative);
-      const previous = prior.get(relative);
-      let after: FileState;
-      let reasons: readonly string[] = current?.owners ?? previous?.owners ?? [];
-      if (relative === "package.json") {
-        after = manifest.changed ? state(jsonContent(manifest.manifest), before, false) : before;
-        reasons = ["targeted package contributions"];
-      } else if (relative === selection.path) {
-        after = state(selection.content, before, false);
-        reasons = ["saved source revisions, explicit selections, and answers"];
-      } else {
-        after = yield* contributionState(relative, before, current, previous);
-      }
-      let changeKind = kind(before, after);
-      const packageConflict =
-        relative !== "package.json" || manifest.packageEntries.some((entry) => entry.conflict);
-      if (relative === "package.json" && changeKind === "replacement" && !packageConflict) {
-        changeKind = "addition";
-      }
+    const managed: Record<string, Record<string, Ownership>> = {};
+    Object.setPrototypeOf(managed, null);
+    function add(path: string, before: FileState, after: FileState, reasons: readonly string[]) {
+      const change = kind(before, after);
       files.push({
-        path: relative,
+        path,
         before,
         after,
-        kind: changeKind,
-        conflict: before.kind === "file" && changeKind !== "noop" && packageConflict,
+        kind: change,
+        conflict: before.kind === "file" && change !== "noop",
         reasons,
       });
     }
+    for (const [relative, before] of Object.entries(snapshot.files)) {
+      if (relative === selectionFilename) {
+        continue;
+      }
+      const current = selected.get(relative),
+        old = prior.get(relative);
+      const next: Record<string, Ownership> = {};
+      const after = yield* contributionState(
+        { relative, before, current, prior: old },
+        { previous: previous?.[relative] ?? {}, next },
+      );
+      if (Object.keys(next).length > 0) {
+        managed[relative] = next;
+      }
+      add(relative, before, after, current?.owners ?? old?.owners ?? []);
+    }
+    const before = snapshot.files[selectionFilename];
+    assert(before !== undefined);
+    const saved = Object.keys(managed).length === 0 ? intent : { ...intent, managed };
+    const content = yield* Schema.encodeEffect(Schema.fromJsonString(State, { space: 2 }))(
+      saved,
+    ).pipe(
+      Effect.mapError(
+        (cause) => new PlanError({ source: selectionFilename, field: "$", detail: cause.message }),
+      ),
+    );
+    add(selectionFilename, before, state(`${content}\n`, before, false), [
+      "saved sources, selections, answers and ownership",
+    ]);
     return files;
   });
 }
@@ -145,7 +163,7 @@ function planFiles(
 export function planProject(
   projectRoot: string,
   resolved: ResolvedInputs,
-  options: PlanOptions,
+  options: PlanOptions = {},
 ): Effect.Effect<ChangePlan, PlanError> {
   return Effect.gen(function* () {
     const selected = orderedBundles(resolved.policy.bundles);
@@ -153,32 +171,12 @@ export function planProject(
     const currentFiles = yield* collectFiles(selected);
     const priorFiles = yield* collectFiles(previous);
     const paths = [
-      ...new Set([
-        "package.json",
-        resolved.selectionFile.path,
-        ...currentFiles.keys(),
-        ...priorFiles.keys(),
-      ]),
+      ...new Set([selectionFilename, ...currentFiles.keys(), ...priorFiles.keys()]),
     ].toSorted();
     const snapshot = yield* readTargetSnapshot(projectRoot, paths);
-    const packageFile = snapshot.files["package.json"];
-    assert(packageFile !== undefined);
-    if (packageFile.kind === "absent") {
-      return yield* new PlanError({
-        source: "package.json",
-        field: "$",
-        detail: "Required target file is missing",
-      });
-    }
-    const manifest = yield* planManifest(
-      yield* decode("package.json", packageFile),
-      selected,
-      previous,
-      options,
-    );
     const files = yield* planFiles(snapshot, currentFiles, priorFiles, {
-      selection: resolved.selectionFile,
-      manifest,
+      intent: resolved.intent,
+      previous: options.managed,
     });
     const sources = resolved.policy.sources
       .toSorted((a, b) => compare(a.repository, b.repository))
@@ -213,7 +211,6 @@ export function planProject(
       ),
       snapshot,
       files,
-      packageEntries: manifest.packageEntries,
       requiresConfirmation: files.some((file) => file.conflict),
       complete: true,
       deferred: [],

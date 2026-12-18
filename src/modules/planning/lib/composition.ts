@@ -2,8 +2,8 @@ import { Effect, Schema } from "effect";
 
 import { canonical, compare, isObject } from "../../policy/documents.ts";
 import type { LoadedBundle, NativeFile } from "../../policy/index.ts";
-import { conflict, field, fieldAt, merge, setField } from "./json-composition.ts";
-import { PlanError } from "./plan-errors.ts";
+import { field, fieldAt, merge, setField } from "./json-composition.ts";
+import { conflict, PlanError } from "./plan-errors.ts";
 export { composeTarget } from "./json-composition.ts";
 
 /** Dependencies precede dependents; unrelated bundles use source-qualified lexical order. */

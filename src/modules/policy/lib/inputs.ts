@@ -9,8 +9,7 @@ import { compare } from "./bundle-io.ts";
 import type { BundleDeclaration, LoadedBundle, LoadedPolicy, NativeFile } from "./bundle-types.ts";
 import {
   Answers,
-  selectionContent,
-  selectionFilename,
+  validateSources,
   qualifiedAnswers,
   type Answer,
   type SavedIntent,
@@ -28,7 +27,6 @@ export interface ResolvedInputs {
   /** Bound native fragments, ready for composition; original policy is untouched. */
   readonly policy: LoadedPolicy;
   readonly intent: SavedIntent;
-  readonly selectionFile: { readonly path: string; readonly content: string };
 }
 const answerAt = (answers: Answers | undefined, bundle: string, id: string): Answer | undefined => {
   const values = answers?.[bundle];
@@ -157,10 +155,10 @@ export function resolveInputs(
           ),
         })),
     };
+    yield* validateSources(intent.sources);
     return {
       policy: { ...policy, bundles },
       intent,
-      selectionFile: { path: selectionFilename, content: yield* selectionContent(intent) },
     };
   });
 }

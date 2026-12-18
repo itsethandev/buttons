@@ -1,9 +1,6 @@
 {
   "name": "Playwright",
   "description": "Awaited browser operations, web-first assertions, reliable waits, and focused-test prevention",
-  "devDependencies": {
-    "eslint-plugin-playwright": "2.12.2"
-  },
   "inputs": [
     {
       "id": "test-files",
@@ -37,6 +34,12 @@
         "/overrides": { "merge": "append-unique" },
         "/ignorePatterns": { "merge": "append-unique" }
       }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json"
     }
   ]
 }
