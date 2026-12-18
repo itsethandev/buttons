@@ -3,7 +3,7 @@
   "sources": [
     {
       "repository": "itsethandev/buttons",
-      "commit": "cde1fa09d4bbeead4c2eb02c5cc2ee149135774d",
+      "commit": "75c84926b5286418029772c3508c6a8793415178",
       "bundles": [
         "dependency-cruiser",
         "effect",
@@ -14,5 +14,162 @@
       ],
       "answers": {}
     }
-  ]
+  ],
+  "managed": {
+    ".dependency-cruiser.json": {
+      "/forbidden": {
+        "created": true,
+        "items": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      },
+      "/options": {
+        "created": true
+      },
+      "/options/doNotFollow": {
+        "created": true
+      },
+      "/options/exclude": {
+        "created": true
+      },
+      "/options/exclude/path": {
+        "created": true,
+        "items": [
+          0,
+          1,
+          2
+        ]
+      },
+      "/options/enhancedResolveOptions": {
+        "created": true
+      },
+      "/options/tsConfig": {
+        "created": true
+      }
+    },
+    ".oxfmtrc.json": {
+      "/ignorePatterns": {
+        "created": true,
+        "items": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    ".oxlintrc.json": {
+      "/plugins": {
+        "created": true,
+        "items": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "/categories": {
+        "created": true
+      },
+      "/options": {
+        "created": true
+      },
+      "/rules": {
+        "created": true
+      },
+      "/rules/no-underscore-dangle": {
+        "created": true
+      },
+      "/rules/no-underscore-dangle/1": {
+        "created": true
+      },
+      "/rules/no-underscore-dangle/1/allow": {
+        "created": true,
+        "items": [
+          0,
+          1
+        ]
+      },
+      "/overrides": {
+        "created": true,
+        "items": [
+          0,
+          1
+        ]
+      },
+      "/ignorePatterns": {
+        "created": true,
+        "items": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "/extends": {
+        "created": true,
+        "items": [
+          0
+        ]
+      }
+    },
+    "package.json": {
+      "/scripts/fmt": {
+        "created": true,
+        "items": [
+          0
+        ]
+      },
+      "/scripts/fmt:check": {
+        "created": true,
+        "items": [
+          0
+        ]
+      },
+      "/scripts/lint": {
+        "created": true,
+        "items": [
+          0
+        ]
+      },
+      "/scripts/lint:fix": {
+        "created": true,
+        "items": [
+          0
+        ]
+      },
+      "/scripts/check:ci": {
+        "items": [
+          0,
+          1,
+          2
+        ]
+      },
+      "/scripts/lint:deps": {
+        "created": true,
+        "items": [
+          0
+        ]
+      },
+      "/scripts/check:precommit": {
+        "created": true,
+        "items": [
+          0,
+          1
+        ]
+      }
+    }
+  }
 }
