@@ -238,6 +238,26 @@ As with arrays, project steps come first and bundles append missing steps in dep
 }
 ```
 
-Types are `string`, `number`, `boolean`, and `path`. Paths are safe project-relative POSIX paths; existence is not required. Destinations must already exist in this bundle's declared JSON/JSONC contribution; the declared format, not the filename, determines eligibility. Loading selected bundles validates destination fields and rejects overlaps before input enumeration or answer binding. Field paths use object keys and nonnegative array indexes. Discovery reads declarations only, not native file content.
+Field input types are `string`, `number`, `boolean`, and `path`. Paths are safe project-relative POSIX paths; existence is not required. Destinations must already exist in this bundle's declared JSON/JSONC contribution; the declared format, not the filename, determines eligibility. Loading selected bundles validates destination fields and rejects overlaps before input enumeration or answer binding. Field paths use object keys and nonnegative array indexes. Discovery reads declarations only, not native file content.
 
-Answers are scoped by repository, bundle ID, and input ID. Interactive mode offers valid saved answers or defaults; headless callers supply explicit answers even when defaults exist. Do not request secrets: answers are saved and appear in plans. Global inputs and cross-bundle answer references are unsupported.
+Answers are scoped by repository, bundle ID, and input ID. Interactive mode offers valid saved answers or defaults; headless callers supply explicit answers even when defaults exist. Do not request secrets: answers are saved and appear in plans.
+
+### Share a choice with dependent bundles
+
+Declare a `choice` when a user should pick one of several literal strings. For example, the `typescript` bundle can ask once for a script runner:
+
+```json
+{
+  "inputs": [
+    {
+      "id": "script-runner",
+      "prompt": "Which command should run project scripts?",
+      "type": "choice",
+      "options": ["node --run", "bun run", "npm run", "pnpm run", "yarn run"],
+      "default": "node --run"
+    }
+  ]
+}
+```
+
+Use `@@typescript:script-runner@@` in that bundle's files or in a bundle that directly requires `typescript` from the same source. Buttons substitutes the chosen string in text files and JSON/JSONC string values before composition. For example, `"@@typescript:script-runner@@ lint"` becomes `"bun run lint"`. Choices have no `destination`. Keep options unique and valid for every place they appear. Free-form answers cannot be interpolated.

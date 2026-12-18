@@ -1,6 +1,7 @@
 import * as path from "node:path";
 
 import { Effect } from "effect";
+import { visit as visitJson, type Edit } from "jsonc-parser";
 
 import { canonical, commandSteps, isArray, isObject } from "../documents.ts";
 import type { BundleError } from "./bundle-errors.ts";
@@ -117,7 +118,8 @@ function readFile(info: BundleInfo, declaration: FileDeclaration, check: Check) 
   });
 }
 type Input = NonNullable<BundleInfo["declaration"]["inputs"]>[number];
-function checkDestination(info: BundleInfo, files: readonly NativeFile[], input: Input) {
+type FieldInput = Exclude<Input, { type: "choice" }>;
+function checkDestination(info: BundleInfo, files: readonly NativeFile[], input: FieldInput) {
   return Effect.gen(function* () {
     const ctx = { bundle: info.key, source: info.source };
     const field = `inputs.${input.id}.destination`;
@@ -165,8 +167,11 @@ export function nativeFiles(
         files.push(file);
       }
     }
-    const destinations: Input[] = [];
+    const destinations: FieldInput[] = [];
     for (const input of inputs) {
+      if (input.type === "choice") {
+        continue;
+      }
       const target = input.destination.file;
       const declared = (info.declaration.files ?? []).filter(
         (file) => file.target.toLowerCase() === target.toLowerCase(),
@@ -203,4 +208,22 @@ export function nativeFiles(
     }
     return { ...info, files };
   });
+}
+
+export const choiceReference = /@@([a-z0-9-]+):([a-z0-9-]+)@@/g;
+
+/** Validation and binding must see the same strings, including JSON escapes but not keys or comments. */
+export function choiceSegments(file: NativeFile): Edit[] {
+  if (file.format === "text") {
+    return [{ offset: 0, length: file.content.length, content: file.content }];
+  }
+  const segments: Edit[] = [];
+  visitJson(file.content, {
+    onLiteralValue: (value: unknown, offset, length) => {
+      if (typeof value === "string" && value.includes("@@")) {
+        segments.push({ offset, length, content: value });
+      }
+    },
+  });
+  return segments;
 }

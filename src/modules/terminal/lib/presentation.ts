@@ -87,6 +87,18 @@ function presentation(spinner: clack.SpinnerResult): SetupPresentation {
       const message = stripVTControlCharacters(
         `${declaration.input.prompt} (${declaration.bundle}/${declaration.input.id})`,
       );
+      if (declaration.input.type === "choice") {
+        const { options } = declaration.input;
+        const initialValue = declaration.initialValue;
+        return ask((signal) =>
+          clack.select({
+            message,
+            options: options.map((value) => ({ value, label: stripVTControlCharacters(value) })),
+            ...(typeof initialValue === "string" ? { initialValue } : {}),
+            signal,
+          }),
+        );
+      }
       if (declaration.input.type === "boolean") {
         return ask((signal) =>
           clack.confirm({ message, initialValue: declaration.initialValue === true, signal }),

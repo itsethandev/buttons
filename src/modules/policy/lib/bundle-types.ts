@@ -31,21 +31,30 @@ export const BundleDeclaration = Schema.Struct({
   files: Schema.optionalKey(Schema.Array(FileDeclaration)),
   inputs: Schema.optionalKey(
     Schema.Array(
-      Schema.Struct({
-        id: Text,
-        prompt: Text,
-        type: Schema.Literals(["string", "number", "boolean", "path"]),
-        default: Schema.optionalKey(InputValue),
-        destination: Schema.Struct({
-          file: Text,
-          field: Schema.Array(
-            Schema.Union([
-              Text,
-              Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
-            ]),
-          ),
+      Schema.Union([
+        Schema.Struct({
+          id: Text,
+          prompt: Text,
+          type: Schema.Literal("choice"),
+          options: Schema.NonEmptyArray(Text),
+          default: Schema.optionalKey(Text),
         }),
-      }),
+        Schema.Struct({
+          id: Text,
+          prompt: Text,
+          type: Schema.Literals(["string", "number", "boolean", "path"]),
+          default: Schema.optionalKey(InputValue),
+          destination: Schema.Struct({
+            file: Text,
+            field: Schema.Array(
+              Schema.Union([
+                Text,
+                Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+              ]),
+            ),
+          }),
+        }),
+      ]),
     ),
   ),
 });

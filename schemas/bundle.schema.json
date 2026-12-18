@@ -68,59 +68,80 @@
     "inputs": {
       "type": "array",
       "items": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "prompt": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": ["string", "number", "boolean", "path"]
-          },
-          "default": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              }
-            ]
-          },
-          "destination": {
+        "oneOf": [
+          {
             "type": "object",
             "properties": {
-              "file": {
+              "id": { "type": "string" },
+              "prompt": { "type": "string" },
+              "type": { "const": "choice" },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "\\S" }
+              },
+              "default": { "type": "string" }
+            },
+            "required": ["id", "prompt", "type", "options"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
                 "type": "string"
               },
-              "field": {
-                "type": "array",
-                "items": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+              "prompt": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["string", "number", "boolean", "path"]
+              },
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "destination": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  },
+                  "field": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      ]
                     }
-                  ]
-                }
+                  }
+                },
+                "required": ["file", "field"],
+                "additionalProperties": false
               }
             },
-            "required": ["file", "field"],
+            "required": ["id", "prompt", "type", "destination"],
             "additionalProperties": false
           }
-        },
-        "required": ["id", "prompt", "type", "destination"],
-        "additionalProperties": false
+        ]
       }
     }
   },

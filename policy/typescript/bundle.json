@@ -2,6 +2,15 @@
   "name": "TypeScript",
   "description": "Opinionated formatting and type-aware linting",
   "note": "Run your project's package manager install command after dependency changes.",
+  "inputs": [
+    {
+      "id": "script-runner",
+      "prompt": "Which command should run project scripts?",
+      "type": "choice",
+      "options": ["node --run", "bun run", "npm run", "pnpm run", "yarn run"],
+      "default": "node --run"
+    }
+  ],
   "files": [
     {
       "source": "files/.oxfmtrc.json",

@@ -6,6 +6,7 @@ import { applyEdits, modify, parse } from "jsonc-parser";
 import { safePath } from "../../../portable-path.ts";
 import { BundleError } from "./bundle-errors.ts";
 import { compare } from "./bundle-io.ts";
+import { choiceReference, choiceSegments } from "./bundle-native.ts";
 import type { BundleDeclaration, LoadedBundle, LoadedPolicy, NativeFile } from "./bundle-types.ts";
 import {
   Answers,
@@ -49,6 +50,15 @@ function validateAnswer(
   field: string,
 ) {
   return Effect.gen(function* () {
+    if (input.type === "choice") {
+      yield* check(
+        bundle,
+        field,
+        typeof value === "string" && input.options.includes(value),
+        `Input ${input.id} requires one of: ${input.options.join(", ")}`,
+      );
+      return;
+    }
     yield* check(
       bundle,
       field,
@@ -101,7 +111,11 @@ export function enumerateInputs(
   });
 }
 
-function bind(file: NativeFile, input: InputDeclaration, answer: Answer): NativeFile {
+function bind(
+  file: NativeFile,
+  input: Exclude<InputDeclaration, { type: "choice" }>,
+  answer: Answer,
+): NativeFile {
   if (file.format !== "json" && file.format !== "jsonc") {
     return file;
   }
@@ -211,14 +225,41 @@ function validateSuppliedAnswers(
   });
 }
 
+function bindChoices(file: NativeFile, repository: string, answers: Answers): NativeFile {
+  const edits = choiceSegments(file).flatMap((segment) => {
+    const replacement = segment.content.replaceAll(
+      choiceReference,
+      (_token: string, owner: string, id: string) => {
+        const answer = answerAt(answers, `${repository}:${owner}`, id);
+        assert(typeof answer === "string");
+        return answer;
+      },
+    );
+    if (replacement === segment.content) {
+      return [];
+    }
+    return [
+      { ...segment, content: file.format === "text" ? replacement : JSON.stringify(replacement) },
+    ];
+  });
+  if (edits.length === 0) {
+    return file;
+  }
+  const content = applyEdits(file.content, edits);
+  if (file.format === "text") {
+    return { ...file, content };
+  }
+  const parsed: unknown = parse(content);
+  return { ...file, content, value: Schema.decodeUnknownSync(Schema.Json)(parsed) };
+}
 function bindBundle(bundle: LoadedBundle, answers: Answers) {
   return Effect.try({
     try: () => ({
       ...bundle,
       files: bundle.files.map((file) => {
-        let bound = file;
+        let bound = bindChoices(file, bundle.repository, answers);
         for (const input of bundle.declaration.inputs ?? []) {
-          if (input.destination.file === file.path) {
+          if (input.type !== "choice" && input.destination.file === file.path) {
             const answer = answerAt(answers, bundle.key, input.id);
             assert(answer !== undefined);
             bound = bind(bound, input, answer);

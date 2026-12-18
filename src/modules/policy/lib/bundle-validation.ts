@@ -18,6 +18,16 @@ function* inputRules(ctx: Context, input: Input, index: number) {
     identifier.test(input.id),
     "Expected a lowercase hyphenated ID",
   );
+  if (input.type === "choice") {
+    yield unique(ctx, `${field}.options`, input.options);
+    yield validate(
+      ctx,
+      `${field}.default`,
+      input.default === undefined || input.options.includes(input.default),
+      "Default must be one of the declared choices",
+    );
+    return;
+  }
   yield checkPath(ctx, `${field}.destination.file`, input.destination.file);
   yield validate(
     ctx,
