@@ -1,2 +1,2 @@
 # buttons: managed
-node --run check:precommit
+@@typescript:script-runner@@ check:precommit

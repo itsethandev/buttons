@@ -4,7 +4,7 @@
     "fmt:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings .",
     "lint:fix": "oxlint --fix --deny-warnings .",
-    "check:ci": "node --run fmt:check && node --run lint"
+    "check:ci": "@@typescript:script-runner@@ fmt:check && @@typescript:script-runner@@ lint"
   },
   "devDependencies": {
     "oxfmt": "0.75.0",

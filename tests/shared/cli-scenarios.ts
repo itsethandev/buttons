@@ -66,12 +66,23 @@ async function fixture(t: Scope, command: readonly [string, ...string[]], env: N
         default: false,
         destination: { file: "config.json", field: ["enabled"] },
       },
+      {
+        id: "runner",
+        type: "choice",
+        prompt: "Choose runner",
+        options: ["first run", "second run"],
+        default: "first run",
+      },
     ],
     files: [
       { source: "files/config.json", target: "config.json", operation: "compose", format: "json" },
     ],
   });
-  await put("source/policy/base/files/config.json", { count: 0, enabled: false });
+  await put("source/policy/base/files/config.json", {
+    count: 0,
+    enabled: false,
+    check: "@@base:runner@@ test",
+  });
   await put("source/policy/ci/bundle.json", {
     ...ci,
     files: [{ source: "files/workflow.yml", target: workflow, operation: "replace" }],
@@ -163,6 +174,8 @@ export const cliScenarios: ReadonlyArray<{
       first.send("\x7f\x7f\x7f2\r");
       await first.expect("Enable fixture?");
       first.send("\r");
+      await first.expect("Choose runner");
+      first.send("\x1b[B\r");
       await first.expect("Read-only change plan");
       await first.expect("Apply this plan");
       first.send("y\r");
@@ -170,7 +183,9 @@ export const cliScenarios: ReadonlyArray<{
       const intent = await f.intent();
       assert.equal(intent.commit, f.initial);
       assert.deepEqual(intent.bundles, ["base", "ci", "example"]);
-      assert.deepEqual(intent.answers, { base: { count: 2, enabled: false } });
+      assert.deepEqual(intent.answers, {
+        base: { count: 2, enabled: false, runner: "second run" },
+      });
 
       const rerun = await f.terminal("setup");
       await rerun.expect(`Choose ${repository}`);
@@ -179,6 +194,8 @@ export const cliScenarios: ReadonlyArray<{
       await rerun.expect("2");
       rerun.send("\r");
       await rerun.expect("Enable fixture?");
+      rerun.send("\r");
+      await rerun.expect("Choose runner");
       rerun.send("\r");
       await rerun.expect("Apply this plan");
       rerun.send("y\r");
@@ -244,7 +261,7 @@ export const cliScenarios: ReadonlyArray<{
           /^\{"error":\{"code":"BundleError","message":"invalid: invalid \[source\]: Expected GitHub owner\/repo"/,
       });
       const config = await f.setupConfig(["base", "ci", "example"], {
-        base: { count: 3, enabled: true },
+        base: { count: 3, enabled: true, runner: "first run" },
       });
       const plan = f.planPath("setup.plan.json");
       const before = await f.state();
@@ -252,7 +269,11 @@ export const cliScenarios: ReadonlyArray<{
       assert.deepEqual(object(json(planned.stdout).plan).notes, [note]);
       assert.deepEqual(await f.state(), before);
       assert.deepEqual(json((await f.cli("apply", plan, "--json")).stdout).notes, [note]);
-      assert.deepEqual(await f.read("config.json"), { count: 3, enabled: true });
+      assert.deepEqual(await f.read("config.json"), {
+        count: 3,
+        enabled: true,
+        check: "first run test",
+      });
       await assert.rejects(f.cli("apply", plan, "--json"), {
         code: 1,
         stderr: /^\{"error":\{"code":[\s\S]*changed/i,

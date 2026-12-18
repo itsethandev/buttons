@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "check:precommit": "node --run fmt:check && node --run lint"
+    "check:precommit": "@@typescript:script-runner@@ fmt:check && @@typescript:script-runner@@ lint"
   },
   "devDependencies": {
     "husky": "9.1.7"

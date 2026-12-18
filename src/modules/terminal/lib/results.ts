@@ -29,7 +29,11 @@ export function showSourceInspection(source: SourceInspection): void {
       console.log(`  Requires: ${bundle.requires.join(", ")}`);
     }
     for (const input of bundle.inputs) {
-      console.log(`  Input ${input.id} (${input.type}): ${stripVTControlCharacters(input.prompt)}`);
+      const type =
+        input.type === "choice"
+          ? input.options.map((value) => stripVTControlCharacters(value)).join(" | ")
+          : input.type;
+      console.log(`  Input ${input.id} (${type}): ${stripVTControlCharacters(input.prompt)}`);
     }
   }
 }

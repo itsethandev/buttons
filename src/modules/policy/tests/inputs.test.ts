@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { object } from "../../../../tests/shared/assertions.ts";
+import { assertFails, object } from "../../../../tests/shared/assertions.ts";
 import { fixture, revision } from "../../../../tests/shared/fixtures.ts";
 import {
   discoverPolicy,
@@ -26,6 +26,58 @@ const setup = (t: Parameters<typeof fixture>[0]) =>
     await f.write("extra/files/config.json", { stylesheet: "placeholder" });
     return f;
   });
+const runner = {
+  id: "runner",
+  prompt: "Which runner?",
+  type: "choice",
+  options: ["first run", "second run"],
+  default: "first run",
+};
+
+it.effect("one choice binds repeated commands and text in a dependent bundle", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    yield* Effect.promise(async () => {
+      await f.add("base", { inputs: [runner] });
+      await f.add("extra");
+      await f.write("extra/files/check", "@@base:runner@@ ci\n");
+      await f.write("extra/files/tasks.json", {
+        check: "@@base:runner@@ lint && @@base:runner@@ test",
+      });
+    });
+    const loaded = yield* f.load(["extra"]);
+    assert.equal((yield* enumerateInputs(loaded)).length, 1);
+    yield* assertFails(
+      resolveInputs(loaded, { "example/fork:base": { runner: "arbitrary command" } }),
+      /requires one of/,
+    );
+    const resolved = yield* resolveInputs(loaded, {
+      "example/fork:base": { runner: "second run" },
+    });
+    const files = resolved.policy.bundles.find((bundle) => bundle.id === "extra")?.files;
+    assert.equal(files?.find((file) => file.path === "check")?.content, "second run ci\n");
+    const task = files?.find((file) => file.path === "tasks.json");
+    assert.ok(task?.format === "json");
+    assert.deepEqual(task.value, { check: "second run lint && second run test" });
+    assert.equal((yield* enumerateInputs(loaded, resolved.intent))[0]?.initialValue, "second run");
+  }),
+);
+
+it.effect(
+  "choice references require a declared dependency and cannot expand free-form answers",
+  (t) =>
+    Effect.gen(function* () {
+      const f = yield* setup(t);
+      yield* Effect.promise(() => f.add("base", { inputs: [runner] }));
+      yield* Effect.promise(() => f.write("extra/files/check", "@@extra:stylesheet@@"));
+      yield* assertFails(f.load(["extra"]), /Expected a choice/);
+      yield* Effect.promise(() => f.write("extra/files/check", "@@base:runner@@ test"));
+      yield* Effect.promise(() => f.add("extra", { requires: [] }));
+      yield* assertFails(f.load(["extra", "base"]), /direct requirement/);
+      yield* Effect.promise(() => f.add("base", { inputs: [{ ...runner, default: "other" }] }));
+      yield* assertFails(f.load(), /Default must be one/);
+    }),
+);
 it.effect("input defaults are suggestions, not implicit headless answers", (t) =>
   Effect.gen(function* () {
     const f = yield* setup(t);

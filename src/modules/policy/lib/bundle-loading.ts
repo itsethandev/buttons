@@ -20,7 +20,7 @@ import {
   type Check,
   type Context,
 } from "./bundle-io.ts";
-import { nativeFiles } from "./bundle-native.ts";
+import { choiceReference, choiceSegments, nativeFiles } from "./bundle-native.ts";
 import {
   BundleDeclaration,
   type BundleInfo,
@@ -178,6 +178,40 @@ function resolveBundles(
   });
 }
 
+function loadFiles(
+  bundle: ScannedBundle,
+  catalog: ReadonlyMap<string, ScannedBundle | null>,
+  check: Check,
+) {
+  return Effect.gen(function* () {
+    const { info, validFiles, validInputs } = bundle;
+    const loaded = yield* nativeFiles(info, validFiles, validInputs, check);
+    const allowed = [info.id, ...bundle.requires];
+    for (const file of loaded.files) {
+      const references = choiceSegments(file).flatMap(({ content }) =>
+        Array.from(content.matchAll(choiceReference)),
+      );
+      for (const [token, owner, id] of references) {
+        const valid =
+          owner !== undefined &&
+          allowed.includes(owner) &&
+          catalog
+            .get(owner)
+            ?.validInputs.some((input) => input.type === "choice" && input.id === id) === true;
+        yield* check(
+          validate(
+            { bundle: info.key, source: file.source },
+            token,
+            valid,
+            "Expected a choice from this bundle or a direct requirement",
+          ),
+        );
+      }
+    }
+    return loaded;
+  });
+}
+
 /** Resolve a source-local dependency graph in deterministic dependency-first order. */
 export function loadPolicy(
   policyRoot: string,
@@ -190,8 +224,8 @@ export function loadPolicy(
     const catalog = yield* scanPolicy(ctx, yield* directory(ctx), failFast);
     yield* unique(ctx, "bundles", selections);
     const selected = yield* resolveBundles(ctx, catalog, failFast, selections);
-    const bundles = yield* Effect.forEach(selected, ({ info, validFiles, validInputs }) =>
-      nativeFiles(info, validFiles, validInputs, failFast),
+    const bundles = yield* Effect.forEach(selected, (bundle) =>
+      loadFiles(bundle, catalog, failFast),
     );
     return {
       root,
@@ -225,8 +259,8 @@ export function validatePolicy(policyRoot: string): Effect.Effect<readonly Bundl
         );
       }
       const bundles = yield* resolveBundles(ctx, catalog, check);
-      for (const { info, validFiles, validInputs } of bundles) {
-        yield* nativeFiles(info, validFiles, validInputs, check);
+      for (const bundle of bundles) {
+        yield* loadFiles(bundle, catalog, check);
       }
       return undefined;
     }).pipe(
