@@ -15,16 +15,20 @@
   ],
   "type": "module",
   "scripts": {
-    "check:ci": "node --run typecheck && node --run test && node --run fmt:check && node --run lint && node --run lint:deps",
+    "check:ci": "node --run fmt:check && node --run lint && node --run typecheck && node --run lint:deps && node --run test:unit",
     "check:precommit": "node --run fmt:check && node --run lint",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "lint": "effect-tsgo oxlint --deny-warnings .",
     "lint:deps": "depcruise .",
     "lint:fix": "effect-tsgo oxlint --fix --deny-warnings .",
-    "test": "vitest run",
+    "test": "node --run test:unit",
+    "test:all": "node --run test:unit && node --run test:integration",
     "test:cli": "vitest run --config vitest.integration.config.ts cli.integration.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:package": "vitest run --config vitest.integration.config.ts package.integration.ts",
+    "test:unit": "vitest run",
+    "test:watch": "vitest",
     "typecheck": "bun --bun tsc --noEmit"
   },
   "dependencies": {
@@ -36,7 +40,7 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.63.0",
-    "@effect/vitest": "4.1.7",
+    "@effect/vitest": "4.0.0",
     "@types/node": "24.19.2",
     "ajv": "8.17.1",
     "dependency-cruiser": "18.8.0-beta-2",

@@ -3,16 +3,29 @@
   "sources": [
     {
       "repository": "itsethandev/buttons",
-      "commit": "75c84926b5286418029772c3508c6a8793415178",
+      "commit": "365a11c8594f4d4b672f2749ce34c49dbcc6ac52",
       "bundles": [
         "dependency-cruiser",
         "effect",
         "github-actions",
         "husky",
+        "node",
         "typescript",
         "vitest"
       ],
-      "answers": {}
+      "answers": {
+        "typescript": {
+          "script-runner": "node --run",
+          "manage-tsconfig": true,
+          "config": "tsconfig.json",
+          "typecheck": "tsc --noEmit"
+        },
+        "vitest": {
+          "extras": [
+            "integration"
+          ]
+        }
+      }
     }
   ],
   "managed": {
@@ -43,8 +56,7 @@
         "created": true,
         "items": [
           0,
-          1,
-          2
+          1
         ]
       },
       "/options/enhancedResolveOptions": {
@@ -62,7 +74,9 @@
           1,
           2,
           3,
-          4
+          4,
+          5,
+          6
         ]
       }
     },
@@ -154,7 +168,9 @@
         "items": [
           0,
           1,
-          2
+          2,
+          3,
+          4
         ]
       },
       "/scripts/lint:deps": {
@@ -164,6 +180,13 @@
         ]
       },
       "/scripts/check:precommit": {
+        "created": true,
+        "items": [
+          0,
+          1
+        ]
+      },
+      "/scripts/test:all": {
         "created": true,
         "items": [
           0,

@@ -29,9 +29,9 @@ jobs:
           version: ${{ steps.manager.outputs.version }}
           run_install: false
       - uses: oven-sh/setup-bun@v2
-        if: steps.manager.outputs.name == 'bun'
+        if: steps.manager.outputs.name == 'bun' || false
         with:
-          bun-version: ${{ steps.manager.outputs.version }}
+          bun-version: ${{ steps.manager.outputs.name == 'bun' && steps.manager.outputs.version || 'latest' }}
       - name: Install npm or Yarn
         if: steps.manager.outputs.name == 'npm' || steps.manager.outputs.name == 'yarn'
         env:
@@ -50,4 +50,12 @@ jobs:
             bun) bun install --frozen-lockfile ;;
             *) echo "Unsupported package manager: $MANAGER" >&2; exit 1 ;;
           esac
-      - run: node --run check:ci
+      - name: Set up the selected script runner
+        env:
+          RUNNER: "node --run"
+        run: |
+          command="${RUNNER%% *}"
+          if ! command -v "$command" >/dev/null; then
+            npm install --global "$command"
+          fi
+      - run: "node --run check:ci"
