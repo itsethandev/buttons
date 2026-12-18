@@ -308,3 +308,79 @@ it.effect("free-form inputs cannot supply command steps or control earlier promp
     yield* assertFails(f.load(), /earlier input/);
   }),
 );
+
+it.effect("text seeds encode answers as JSON literals without expanding nested placeholders", (t) =>
+  Effect.gen(function* () {
+    const f = yield* Effect.promise(() => fixture(t));
+    const file = { source: "files/config", target: "config", operation: "seed" };
+    yield* Effect.promise(async () => {
+      await f.write("base/files/config", "const name = @@base:name|json@@;");
+      await f.add("base", {
+        inputs: [{ id: "name", type: "string", prompt: "Name?" }],
+        files: [file],
+      });
+    });
+    const name = '";\n@@base:name@@';
+    const resolved = yield* resolveInputs(yield* f.load(), { "example/fork:base": { name } });
+    assert.equal(
+      resolved.policy.bundles[0]?.files[0]?.content,
+      'const name = "\\";\\n@@base:name@@";',
+    );
+    yield* Effect.promise(() =>
+      f.add("base", {
+        inputs: [{ id: "name", type: "string", prompt: "Name?" }],
+        files: [{ ...file, executable: true }],
+      }),
+    );
+    yield* assertFails(f.load(), /Expected a choice/);
+  }),
+);
+
+it.effect(
+  "multiselect conditions filter commands before substitution, even with no selections",
+  (t) =>
+    Effect.gen(function* () {
+      const f = yield* Effect.promise(() => fixture(t));
+      const choices = {
+        id: "tools",
+        type: "multiselect",
+        options: ["extra"],
+        prompt: "Tools?",
+        allowEmpty: true,
+      };
+      const when = { input: "tools", contains: "extra" };
+      const field = { merge: "command-chain", stepWhen: { "@@base:runner@@ extra": when } };
+      const file = {
+        source: "files/tasks.json",
+        target: "tasks.json",
+        operation: "compose",
+        format: "json",
+        fields: { "/all": field, "/optional": field },
+      };
+      yield* Effect.promise(async () => {
+        await f.write("base/files/tasks.json", {
+          all: "first && @@base:runner@@ extra",
+          optional: "@@base:runner@@ extra",
+        });
+        await f.add("base", { inputs: [runner, choices], files: [file] });
+      });
+      const policy = yield* f.load();
+      const answer = Effect.fnUntraced(function* (tools: string[]) {
+        const resolved = yield* resolveInputs(policy, {
+          "example/fork:base": { runner: "second run", tools },
+        });
+        const tasks = resolved.policy.bundles[0]?.files[0];
+        assert.ok(tasks?.format === "json");
+        return tasks.value;
+      });
+      assert.deepEqual(yield* answer([]), { all: "first" });
+      assert.deepEqual(yield* answer(["extra"]), {
+        all: "first && second run extra",
+        optional: "second run extra",
+      });
+      yield* Effect.promise(() =>
+        f.add("base", { inputs: [runner, { ...choices, options: ["other"] }], files: [file] }),
+      );
+      yield* assertFails(f.load(), /matching condition/);
+    }),
+);

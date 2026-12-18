@@ -1,20 +1,35 @@
 {
   "name": "Playwright",
   "description": "Awaited browser operations, web-first assertions, reliable waits, and focused-test prevention",
+  "note": "Install Chromium with the local Playwright CLI (playwright install chromium). Add *.spec.ts files in your configured test directory and run test:e2e manually. Edit the seeded playwright.config.ts to change server settings.",
   "inputs": [
     {
-      "id": "test-files",
-      "prompt": "Playwright test-file glob (exclude unit tests)",
+      "id": "test-directory",
+      "type": "path",
+      "prompt": "Where should Playwright tests live?",
+      "default": "tests/e2e"
+    },
+    {
+      "id": "base-url",
       "type": "string",
-      "default": "tests/**",
-      "destination": {
-        "file": ".oxlintrc.json",
-        "field": ["overrides", 0, "files", 0]
-      }
+      "prompt": "What is the application base URL?",
+      "default": "http://localhost:3000"
+    },
+    {
+      "id": "server-script",
+      "type": "choice",
+      "prompt": "Which script should Playwright start? Choose none for an existing server.",
+      "options": ["dev", "start", "preview", "none"],
+      "default": "dev"
     }
   ],
   "requires": ["typescript"],
   "files": [
+    {
+      "source": "files/playwright.config.ts.template",
+      "target": "playwright.config.ts",
+      "operation": "seed"
+    },
     {
       "source": "files/.oxfmtrc.json",
       "target": ".oxfmtrc.json",
@@ -39,7 +54,11 @@
       "source": "files/package.json",
       "target": "package.json",
       "operation": "compose",
-      "format": "json"
+      "format": "json",
+      "fields": {
+        "/scripts": { "mode": "seed" },
+        "/scripts/test:all": { "mode": "replace", "merge": "command-chain" }
+      }
     }
   ]
 }

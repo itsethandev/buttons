@@ -1,0 +1,30 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const baseURL = @@playwright:base-url|json@@;
+const serverScript: string = @@playwright:server-script|json@@;
+const ci = Boolean(process.env.CI);
+
+export default defineConfig({
+  testDir: @@playwright:test-directory|json@@,
+  testMatch: "**/*.spec.{ts,tsx,js,jsx}",
+  fullyParallel: true,
+  forbidOnly: ci,
+  retries: ci ? 2 : 0,
+  ...(ci ? { workers: 1 } : {}),
+  reporter: [["html", { open: "never" }]],
+  use: {
+    baseURL,
+    trace: "on-first-retry",
+    screenshot: "only-on-failure",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  ...(serverScript === "none"
+    ? {}
+    : {
+        webServer: {
+          command: `@@typescript:script-runner@@ ${serverScript}`,
+          url: baseURL,
+          reuseExistingServer: !ci,
+        },
+      }),
+});

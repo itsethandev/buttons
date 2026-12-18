@@ -6,7 +6,10 @@ const Text = Schema.String.check(
   Schema.makeFilter((value) => value.trim().length > 0 || "Must not be blank"),
 );
 const InputValue = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
-const When = Schema.Struct({ input: Text, equals: InputValue });
+const When = Schema.Union([
+  Schema.Struct({ input: Text, equals: InputValue }),
+  Schema.Struct({ input: Text, contains: Text }),
+]);
 export type Condition = typeof When.Type;
 const Lookup = Schema.Struct({
   file: Text,
@@ -25,6 +28,7 @@ const commonInput = {
 const FieldMode = Schema.Literals(["seed", "replace"]);
 const FieldDeclaration = Schema.Struct({
   when: Schema.optionalKey(When),
+  stepWhen: Schema.optionalKey(Schema.Record(Text, When)),
   mode: Schema.optionalKey(FieldMode),
   merge: Schema.optionalKey(Schema.Literals(["append-unique", "command-chain"])),
   replaces: Schema.optionalKey(Text),
@@ -59,7 +63,8 @@ export const BundleDeclaration = Schema.Struct({
           ...commonInput,
           type: Schema.Literal("multiselect"),
           options: Schema.NonEmptyArray(Text),
-          default: Schema.optionalKey(Schema.NonEmptyArray(Text)),
+          allowEmpty: Schema.optionalKey(Schema.Boolean),
+          default: Schema.optionalKey(Schema.Array(Text)),
         }),
         Schema.Struct({
           ...commonInput,

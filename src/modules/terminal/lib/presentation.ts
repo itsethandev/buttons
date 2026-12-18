@@ -88,14 +88,14 @@ function presentation(spinner: clack.SpinnerResult): SetupPresentation {
         `${declaration.input.prompt} (${declaration.bundle}/${declaration.input.id})`,
       );
       if (declaration.input.type === "multiselect") {
-        const { options } = declaration.input;
+        const { options, allowEmpty } = declaration.input;
         const initial = declaration.initialValue;
         return ask((signal) =>
           clack.multiselect({
             message,
             options: options.map((value) => ({ value, label: stripVTControlCharacters(value) })),
             initialValues: typeof initial === "object" ? [...initial] : [],
-            required: true,
+            required: allowEmpty !== true,
             signal,
           }),
         );

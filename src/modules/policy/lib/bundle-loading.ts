@@ -25,6 +25,7 @@ import {
   BundleDeclaration,
   type BundleInfo,
   type LoadedPolicy,
+  type NativeFile,
   type PolicyCatalog,
   type PolicySelections,
 } from "./bundle-types.ts";
@@ -179,7 +180,11 @@ function resolveBundles(
 }
 
 type Input = ScannedBundle["validInputs"][number];
-function matches(input: Input, value: string | number | boolean) {
+function matches(input: Input, condition: NonNullable<Input["when"]>) {
+  if ("contains" in condition) {
+    return input.type === "multiselect" && input.options.includes(condition.contains);
+  }
+  const value = condition.equals;
   return input.type === "choice"
     ? typeof value === "string" && input.options.includes(value)
     : typeof value === (input.type === "path" ? "string" : input.type);
@@ -191,10 +196,13 @@ function checkConditions(
 ) {
   return Effect.gen(function* () {
     const ctx = { bundle: info.key, source: info.source };
+    const fields = validFiles.flatMap((file) => Object.values(file.fields ?? {}));
+    const steps = fields.flatMap((field) => Object.values(field.stepWhen ?? {}));
     for (const item of [
       ...validInputs,
       ...validFiles,
-      ...validFiles.flatMap((file) => Object.values(file.fields ?? {})),
+      ...fields,
+      ...steps.map((when) => ({ when })),
       ...(info.declaration.notes ?? []),
     ]) {
       if (item.when === undefined) {
@@ -208,7 +216,7 @@ function checkConditions(
         owner !== info.id ||
         !("prompt" in item) ||
         validInputs.indexOf(input ?? item) < validInputs.indexOf(item);
-      const valid = input !== undefined && earlier && matches(input, item.when.equals);
+      const valid = input !== undefined && earlier && matches(input, item.when);
       yield* check(
         validate(
           ctx,
@@ -219,6 +227,26 @@ function checkConditions(
       );
     }
   });
+}
+function validReference(
+  input: Input | undefined,
+  file: NativeFile,
+  location: { target: boolean; command: boolean; whole: boolean },
+  encoded: boolean,
+) {
+  if (input === undefined) {
+    return false;
+  }
+  if (location.target) {
+    return !encoded && input.type === "path";
+  }
+  if (encoded) {
+    return file.format === "text" && file.operation === "seed" && !file.executable;
+  }
+  if (file.format === "text" || location.command) {
+    return input.type === "choice";
+  }
+  return location.whole || input.type === "choice" || input.type === "path";
 }
 function loadFiles(
   bundle: ScannedBundle,
@@ -245,15 +273,10 @@ function loadFiles(
           command: segment.command,
         })),
       ]) {
-        for (const [token, owner, id] of content.matchAll(reference)) {
+        for (const [token, owner, id, encoding] of content.matchAll(reference)) {
           const input = lookup(owner ?? "", id);
-          const valid = target
-            ? input?.type === "path"
-            : input?.type === "choice" ||
-              (command !== true &&
-                file.format !== "text" &&
-                input !== undefined &&
-                (content === token || input.type === "path"));
+          const location = { target, command: command === true, whole: content === token };
+          const valid = validReference(input, file, location, encoding !== undefined);
           yield* check(
             validate(
               { ...ctx, source: file.source },

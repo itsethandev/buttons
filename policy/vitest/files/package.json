@@ -1,0 +1,16 @@
+{
+  "scripts": {
+    "test": "@@typescript:script-runner@@ test:unit",
+    "test:unit": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:contract": "vitest run --config vitest.contract.config.ts",
+    "test:coverage": "vitest run --coverage --coverage.provider=v8",
+    "test:all": "@@typescript:script-runner@@ test:unit && @@typescript:script-runner@@ test:integration && @@typescript:script-runner@@ test:contract",
+    "check:ci": "@@typescript:script-runner@@ test:unit && @@typescript:script-runner@@ test:contract"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "vitest": "5.1.2"
+  }
+}

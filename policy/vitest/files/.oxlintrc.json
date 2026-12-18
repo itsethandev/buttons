@@ -1,7 +1,7 @@
 {
   "overrides": [
     {
-      "files": ["**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}", "**/__tests__/**"],
+      "files": ["**/*.{test,integration,contract}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"],
       "plugins": ["vitest"],
       "rules": {
         "vitest/no-focused-tests": "error",
