@@ -1,6 +1,6 @@
 {
   "name": "TypeScript",
-  "description": "Opinionated formatting and type-aware linting",
+  "description": "Formatting, type-aware linting, and TypeScript checks in CI",
   "note": "Run your project's package manager install command after dependency changes.",
   "inputs": [
     {
@@ -42,6 +42,7 @@
         "/scripts/fmt:check": { "merge": "command-chain" },
         "/scripts/lint": { "merge": "command-chain" },
         "/scripts/lint:fix": { "merge": "command-chain" },
+        "/scripts/typecheck": { "mode": "seed" },
         "/scripts/check:ci": { "merge": "command-chain" }
       }
     }
