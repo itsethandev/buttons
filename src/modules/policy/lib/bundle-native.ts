@@ -59,6 +59,18 @@ function checkComposition(
       if (exists === undefined) {
         continue;
       }
+      if (options.stepWhen !== undefined) {
+        const steps = commandSteps(field);
+        yield* check(
+          validate(
+            ctx,
+            pointer,
+            options.merge === "command-chain" &&
+              Object.keys(options.stepWhen).every((step) => steps?.includes(step) === true),
+            "stepWhen keys must match declared command-chain steps",
+          ),
+        );
+      }
       if (options.merge !== undefined) {
         yield* check(
           validate(
@@ -216,7 +228,7 @@ export function nativeFiles(
   });
 }
 
-export const reference = /@@([a-z0-9-]+):([a-z0-9-]+)@@/g;
+export const reference = /@@([a-z0-9-]+):([a-z0-9-]+)(\|json)?@@/g;
 
 type Segment = Edit & { readonly command?: boolean };
 /** Validation and binding must see the same strings, including JSON escapes but not keys or comments. */

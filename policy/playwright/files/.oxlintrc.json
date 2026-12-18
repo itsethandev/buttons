@@ -2,7 +2,7 @@
   "jsPlugins": ["eslint-plugin-playwright"],
   "overrides": [
     {
-      "files": ["tests/**"],
+      "files": ["@@playwright:test-directory@@/**/*.spec.{ts,tsx,js,jsx}"],
       "rules": {
         "playwright/missing-playwright-await": ["error", { "includePageLocatorMethods": true }],
         "playwright/no-conditional-expect": "error",

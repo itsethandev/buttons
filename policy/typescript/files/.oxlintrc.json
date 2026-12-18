@@ -107,7 +107,7 @@
   "overrides": [
     {
       "files": [
-        "**/*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
+        "**/*.{test,spec,integration,contract}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}",
         "**/__tests__/**",
         "**/test/**",
         "**/tests/**"

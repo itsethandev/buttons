@@ -11,6 +11,26 @@ type CheckedDeclaration = {
   readonly validInputs: readonly Input[];
   readonly requires: readonly string[];
 };
+function* multiselectRules(
+  ctx: Context,
+  field: string,
+  input: Extract<Input, { type: "multiselect" }>,
+) {
+  yield unique(ctx, `${field}.options`, input.options);
+  yield unique(ctx, `${field}.default`, input.default ?? []);
+  yield validate(
+    ctx,
+    field,
+    input.allowEmpty === true || input.default?.length !== 0,
+    "Empty multiselect default requires allowEmpty",
+  );
+  yield validate(
+    ctx,
+    field,
+    input.default?.every((option) => input.options.includes(option)) !== false,
+    "Invalid multiselect default",
+  );
+}
 function* inputRules(ctx: Context, input: Input, index: number) {
   const field = `inputs[${index}]`;
   yield validate(
@@ -32,14 +52,7 @@ function* inputRules(ctx: Context, input: Input, index: number) {
     }
   }
   if (input.type === "multiselect") {
-    yield unique(ctx, `${field}.options`, input.options);
-    yield unique(ctx, `${field}.default`, input.default ?? []);
-    yield validate(
-      ctx,
-      field,
-      input.default?.every((option) => input.options.includes(option)) !== false,
-      "Invalid multiselect default",
-    );
+    yield* multiselectRules(ctx, field, input);
     return;
   }
   if (input.type === "choice") {

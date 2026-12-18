@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { applyEdits, modify, parse } from "jsonc-parser";
 
 import { safePath } from "../../../portable-path.ts";
-import { pointerKeys } from "../documents.ts";
+import { commandSteps, fieldAt, pointerKeys } from "../documents.ts";
 import { BundleError } from "./bundle-errors.ts";
 import { compare } from "./bundle-io.ts";
 import { reference, segments } from "./bundle-native.ts";
@@ -62,7 +62,7 @@ function validateAnswer(
         bundle,
         field,
         Array.isArray(value) &&
-          value.length > 0 &&
+          (input.allowEmpty === true || value.length > 0) &&
           new Set(value).size === value.length &&
           value.every((entry: string) => input.options.includes(entry)),
         `Input ${input.id} requires unique selections from: ${input.options.join(", ")}`,
@@ -152,7 +152,10 @@ export function enabled(bundle: string, when: Condition | undefined, answers: An
   }
   const [owner, id] = when.input.includes(":") ? when.input.split(":") : [undefined, when.input];
   const key = owner === undefined ? bundle : `${bundle.slice(0, bundle.indexOf(":"))}:${owner}`;
-  return answerAt(answers, key, id ?? "") === when.equals;
+  const value = answerAt(answers, key, id ?? "");
+  return "contains" in when
+    ? typeof value === "object" && value.includes(when.contains)
+    : value === when.equals;
 }
 
 /** Require explicit typed answers for exactly the selected declarations; return content without writing. */
@@ -262,8 +265,12 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
     return value;
   };
   const expand = (text: string) =>
-    text.replaceAll(reference, (token: string, owner: string, id: string) =>
-      String(get(token, owner, id)),
+    text.replaceAll(
+      reference,
+      (token: string, owner: string, id: string, encoding: string | undefined) => {
+        const value = get(token, owner, id);
+        return encoding === undefined ? String(value) : JSON.stringify(value);
+      },
     );
   const path = expand(file.path);
   if (!safePath(path) || path.toLowerCase() === ".buttons.json") {
@@ -283,6 +290,21 @@ function bindFile(file: NativeFile, bundle: LoadedBundle, answers: Answers): Nat
   );
   for (const at of omitted) {
     content = applyEdits(content, modify(content, pointerKeys(at), undefined, {}));
+  }
+  for (const [at, { stepWhen }] of Object.entries(fields)) {
+    if (stepWhen === undefined) {
+      continue;
+    }
+    const steps = commandSteps(fieldAt(file.value, at));
+    assert(steps !== undefined);
+    const active = steps.filter((step) => enabled(bundle.key, stepWhen[step], answers));
+    if (active.length === 0) {
+      delete fields[at];
+    }
+    content = applyEdits(
+      content,
+      modify(content, pointerKeys(at), active.length === 0 ? undefined : active.join(" && "), {}),
+    );
   }
   const edits = segments({ ...file, content }).map((segment) => {
     const [match] = segment.content.matchAll(reference);

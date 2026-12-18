@@ -81,6 +81,15 @@ async function fixture(t: Scope, command: readonly [string, ...string[]], env: N
         default: ["one"],
         when: { input: "enabled", equals: false },
       },
+      {
+        id: "extras",
+        type: "multiselect",
+        prompt: "Choose extras",
+        options: ["extra"],
+        default: ["extra"],
+        allowEmpty: true,
+        when: { input: "tools", contains: "two" },
+      },
     ],
     files: [
       { source: "files/config.json", target: "config.json", operation: "compose", format: "json" },
@@ -186,6 +195,8 @@ export const cliScenarios: ReadonlyArray<{
       first.send("\x1b[B\r");
       await first.expect("Choose tools");
       first.send("\x1b[B \r");
+      await first.expect("Choose extras");
+      first.send(" \r");
       await first.expect("Read-only change plan");
       await first.expect("Apply this plan");
       first.send("y\r");
@@ -194,7 +205,7 @@ export const cliScenarios: ReadonlyArray<{
       assert.equal(intent.commit, f.initial);
       assert.deepEqual(intent.bundles, ["base", "ci", "example"]);
       assert.deepEqual(intent.answers, {
-        base: { count: 2, enabled: false, runner: "second run", tools: ["one", "two"] },
+        base: { count: 2, enabled: false, runner: "second run", tools: ["one", "two"], extras: [] },
       });
 
       const rerun = await f.terminal("setup");
@@ -208,6 +219,8 @@ export const cliScenarios: ReadonlyArray<{
       await rerun.expect("Choose runner");
       rerun.send("\r");
       await rerun.expect("Choose tools");
+      rerun.send("\r");
+      await rerun.expect("Choose extras");
       rerun.send("\r");
       await rerun.expect("Apply this plan");
       rerun.send("y\r");

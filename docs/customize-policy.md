@@ -311,9 +311,24 @@ In `files/config.json`, use placeholders instead of a `destination`:
 }
 ```
 
-A placeholder occupying a whole JSON value preserves the answer's type. A `multiselect` answer is a nonempty array of distinct options. Only `path` and `choice` can appear inside longer JSON strings. Use only `choice` in text files and command chains. Buttons substitutes values once, leaving JSON keys and comments alone. Only `path` can appear in `target`; the expanded path must be safe and cannot name `.buttons.json`.
+A placeholder occupying a whole JSON value preserves the answer's type. A `multiselect` answer is an array of distinct options. Set `allowEmpty: true` to accept `[]`. Only `path` and `choice` can appear inside longer JSON strings. Only `choice` supports raw text substitution and command chains. Buttons substitutes values once, leaving JSON keys and comments alone. Only `path` can appear in `target`; the expanded path must be safe and cannot name `.buttons.json`.
 
-Use `when` on inputs, files, composed fields or `notes` entries. Compare an earlier scalar input by ID or use `bundle:input` for a direct dependency from the same source. Guard every use of a conditional input. Inactive questions take no answer. When an answer changes, Buttons withdraws previously managed contributions at their old paths. It leaves seeded values and unrelated project files in place.
+In a non-executable text seed, use `@@checks:folder|json@@` where the language expects a JSON literal. For example, `const folder = @@checks:folder|json@@;` becomes `const folder = "src";`. The placeholder includes its own quotes for string answers. JSON encoding does not escape shell commands.
+
+Use `when` on inputs, files, composed fields or `notes` entries. Use `{"input":"tools","contains":"lint"}` to check membership in a multiselect answer. Compare an earlier scalar input by ID or use `bundle:input` for a direct dependency from the same source. Guard every use of a conditional input. Inactive questions take no answer. When an answer changes, Buttons withdraws previously managed contributions at their old paths. It leaves seeded values and unrelated project files in place.
+
+To make individual `command-chain` steps conditional, use `stepWhen` on the field. Keys must match the trimmed commands in the source file before placeholder substitution. For `build && lint`, this declaration always includes `build` and includes `lint` only when selected:
+
+```json
+{
+  "/scripts/check": {
+    "merge": "command-chain",
+    "stepWhen": { "lint": { "input": "tools", "contains": "lint" } }
+  }
+}
+```
+
+If all steps are inactive, the bundle omits the field.
 
 Set `ifExists: true` on a composed file to skip absent targets. Use `unlessSelected` with a source-local bundle ID to omit a file when another selected bundle supplies its own settings.
 
