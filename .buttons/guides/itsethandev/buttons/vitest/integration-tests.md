@@ -1,6 +1,6 @@
 # Keep integration tests manual
 
-Name the file `checkout.integration.ts` or `checkout.integration.tsx`. A name like `checkout.integration.test.ts` matches the unit suite and runs in CI.
+Use `*.integration.test.ts` or `*.integration.test.tsx`. The integration config selects `**/*.integration.test.{ts,tsx}`. For example, `checkout.integration.test.ts`:
 
 ```ts
 import { expect, it } from "vitest";
@@ -14,3 +14,5 @@ it("stores the shipping charge with the order", async () => {
 ```
 
 Run `node --run test:integration` or `node --run test:all`. The seeded `vitest.integration.config.ts` runs files serially with 30-second test and hook timeouts. `check:ci` omits this suite.
+
+If your project still uses `*.integration.ts`, [update the unit exclusions](unit-tests.md#updating-an-existing-project) before changing the integration config and filenames.

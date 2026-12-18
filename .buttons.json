@@ -3,7 +3,7 @@
   "sources": [
     {
       "repository": "itsethandev/buttons",
-      "commit": "365a11c8594f4d4b672f2749ce34c49dbcc6ac52",
+      "commit": "77c8f8e03ad02ba5c541840a31a8f12451180724",
       "bundles": [
         "dependency-cruiser",
         "effect",
