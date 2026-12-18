@@ -7,3 +7,5 @@ Agentic development makes demanding enforcement practical. Rules need not justif
 Inconvenience and existing violations are not reasons to weaken the policy. False positives, conflicting rules, and constraints that produce worse code are. The goal is better code—not better lint scores, unnecessary abstractions, or restrictions for their own sake.
 
 Linting and formatting enforce what they can reliably check. They do not replace tests, review, or design judgment.
+
+Completion notes must earn their place. Reserve them for outstanding setup actions, required external configuration, and significant silent failure risks. Avoid prescribing workflows beyond the conventions the policy establishes. Teaching belongs in convention guides.

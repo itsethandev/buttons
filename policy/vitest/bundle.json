@@ -20,17 +20,6 @@
       "allowEmpty": true
     }
   ],
-  "note": "Add *.test.ts or *.test.tsx unit tests. Empty suites fail. Seeded configs and individual scripts are yours to edit.",
-  "notes": [
-    {
-      "when": { "input": "extras", "contains": "integration" },
-      "message": "Use test:integration for *.integration.ts and *.integration.tsx tests. This suite runs manually."
-    },
-    {
-      "when": { "input": "extras", "contains": "contract" },
-      "message": "Add *.contract.ts or *.contract.tsx tests before running check:ci."
-    }
-  ],
   "files": [
     {
       "source": "files/.oxlintrc.json",

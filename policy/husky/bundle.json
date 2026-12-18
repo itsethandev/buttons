@@ -19,5 +19,5 @@
       }
     }
   ],
-  "note": "After installing dependencies, run the local husky command once in each checkout to enable Git hooks."
+  "note": "After installing dependencies, run the local husky command once per checkout to enable Git hooks."
 }

@@ -1,7 +1,7 @@
 {
   "name": "TypeScript",
   "description": "Formatting, type-aware linting, and TypeScript checks in CI",
-  "note": "Run your project's package manager install command after dependency changes.",
+  "note": "Run your project's package manager install command to install the configured dependencies.",
   "inputs": [
     {
       "id": "script-runner",

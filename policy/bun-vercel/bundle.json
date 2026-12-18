@@ -33,14 +33,5 @@
       "prompt": "Run Vercel Functions on Bun 1.4.x (beta)?",
       "default": true
     }
-  ],
-  "notes": [
-    {
-      "message": "Check package.json engines: a Node version without a Bun version can override bunVersion on Vercel.",
-      "when": {
-        "input": "enabled",
-        "equals": true
-      }
-    }
   ]
 }

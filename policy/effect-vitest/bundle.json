@@ -20,6 +20,5 @@
       "operation": "compose",
       "format": "json"
     }
-  ],
-  "note": "For Effect 4 tests, import it from @effect/vitest and use it.effect with an Effect program."
+  ]
 }
