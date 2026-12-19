@@ -4,6 +4,6 @@
     "lint:fix": "effect-tsgo oxlint --fix --deny-warnings ."
   },
   "devDependencies": {
-    "@effect/tsgo": "0.63.0"
+    "@effect/tsgo": "0.78.0"
   }
 }

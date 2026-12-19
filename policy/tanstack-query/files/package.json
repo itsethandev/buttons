@@ -1,5 +1,5 @@
 {
   "devDependencies": {
-    "@tanstack/eslint-plugin-query": "5.105.3"
+    "@tanstack/eslint-plugin-query": "5.108.9"
   }
 }

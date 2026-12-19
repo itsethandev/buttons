@@ -8,8 +8,8 @@
     "check:ci": "@@typescript:script-runner@@ fmt:check && @@typescript:script-runner@@ lint && @@typescript:script-runner@@ typecheck"
   },
   "devDependencies": {
-    "oxfmt": "0.75.0",
-    "oxlint": "1.90.0",
-    "oxlint-tsgolint": "7.0.2005"
+    "oxfmt": "0.83.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009"
   }
 }
