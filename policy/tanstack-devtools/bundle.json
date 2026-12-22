@@ -1,0 +1,15 @@
+{
+  "name": "TanStack Devtools",
+  "description": "Keep custom plugins in src/devtools and mount them from src/routes/__root.tsx. Dependency Cruiser enforces the import boundary when selected.",
+  "guides": [{ "source": "guides/custom-plugins.md" }],
+  "files": [
+    {
+      "source": "files/.dependency-cruiser.json",
+      "target": ".dependency-cruiser.json",
+      "operation": "compose",
+      "format": "json",
+      "when": { "selected": "dependency-cruiser" },
+      "fields": { "/forbidden": { "merge": "append-unique" } }
+    }
+  ]
+}
