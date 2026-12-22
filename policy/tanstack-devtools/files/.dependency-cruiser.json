@@ -1,0 +1,18 @@
+{
+  "forbidden": [
+    {
+      "name": "devtools-only-from-root",
+      "comment": "Only the root route may import Devtools from outside src/devtools/.",
+      "severity": "error",
+      "from": { "pathNot": "^src/(?:devtools/|routes/__root\\.tsx$)" },
+      "to": { "path": "^src/devtools/" }
+    },
+    {
+      "name": "devtools-through-registry",
+      "comment": "The root route imports the plugin list from src/devtools/index.ts.",
+      "severity": "error",
+      "from": { "path": "^src/routes/__root\\.tsx$" },
+      "to": { "path": "^src/devtools/", "pathNot": "^src/devtools/index\\.ts$" }
+    }
+  ]
+}
