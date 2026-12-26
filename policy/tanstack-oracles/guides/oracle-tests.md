@@ -80,4 +80,6 @@ Each run repeats the fixed seeds and tries one new random seed, so CI can find a
 
 ## Find what an oracle misses
 
-`@@typescript:script-runner@@ test:oracle-gaps` makes small changes to copies of the files in `owns` and lists each change no oracle catches. Run it after you write or change an oracle. It exits with 0 even when it finds gaps, so read the report. `check:ci` and `test:all` omit it.
+`@@typescript:script-runner@@ test:gaps` runs the Oracles gap check, a form of mutation testing. It makes small changes to copies of the files in `owns`, then reruns your oracles. Each change that no oracle catches is a **gap**. Ordinary tests don't count.
+
+Run it after you write or change an oracle. It exits with 0 even when it finds gaps, so read the report. `check:ci` and `test:all` omit it.

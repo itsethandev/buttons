@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test:oracle-gaps": "oracle-gaps --package . --seed 1"
+    "test:gaps": "oracle-gaps --package . --seed 1"
   },
   "devDependencies": {
     "@tanstack/eslint-plugin-oracles": "0.0.2",
