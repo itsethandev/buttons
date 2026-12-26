@@ -1,0 +1,30 @@
+{
+  "name": "TanStack Oracles",
+  "description": "Model-based oracle tests in the unit suite and CI, oracle lint rules, and a manual gap check",
+  "requires": ["typescript", "vitest"],
+  "guides": [
+    { "source": "guides/oracle-tests.md" },
+    { "source": "guides/effect-drivers.md", "when": { "selected": "effect" } }
+  ],
+  "files": [
+    {
+      "source": "files/.oxlintrc.json",
+      "target": ".oxlintrc.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/jsPlugins": { "merge": "append-unique" },
+        "/overrides": { "merge": "append-unique" }
+      }
+    },
+    {
+      "source": "files/package.json",
+      "target": "package.json",
+      "operation": "compose",
+      "format": "json",
+      "fields": {
+        "/scripts": { "mode": "seed" }
+      }
+    }
+  ]
+}
