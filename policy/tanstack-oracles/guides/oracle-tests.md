@@ -69,6 +69,7 @@ oracleProperty<Action[], number[]>({
 ````
 
 - **`law`** states the promise. Take it from a requirement or a maintainer's decision, not from what the code currently does.
+- **`histories`** are the sequences of actions to try. `arbitrary` generates them, and `fixed` lists specific ones to run every time.
 - **`model`** computes the expected result without importing the code it checks.
 - **`driver`** calls the module's public entry point and records what a caller sees.
 - **`calibrations`** prove that `check` rejects a known wrong answer.
