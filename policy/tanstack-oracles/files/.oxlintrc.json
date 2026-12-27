@@ -1,0 +1,17 @@
+{
+  "jsPlugins": ["@tanstack/eslint-plugin-oracles"],
+  "overrides": [
+    {
+      "files": ["**/*.oracle.test.{ts,tsx}"],
+      "rules": {
+        "oracle/law-block": "error",
+        "oracle/no-disabled": "error",
+        "oracle/no-unit-test": "error",
+        "oracle/oracle-property-only": "error",
+        "oracle/owns": "error",
+        "oracle/pure-model": "error",
+        "oracle/replayable-seed": "error"
+      }
+    }
+  ]
+}
