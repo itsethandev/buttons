@@ -40,14 +40,21 @@ const Ownership = Schema.Struct({
   ),
 });
 export type Ownership = typeof Ownership.Type;
+const Managed = Schema.Record(Schema.String, Schema.Record(Schema.String, Ownership));
 export const State = Schema.Struct({
   schemaVersion: Schema.Literal(2),
   sources: Schema.Array(SourceConfig),
-  managed: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.Record(Schema.String, Ownership)),
+  managed: Schema.optionalKey(Managed),
+  /** What unfinished applications may have added, so a later plan can still remove it. */
+  pending: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ sources: Schema.Array(SourceConfig), managed: Managed })),
   ),
 });
 export type SavedIntent = typeof State.Type;
+export const encodeSavedIntent = (intent: SavedIntent): Effect.Effect<string, Schema.SchemaError> =>
+  Schema.encodeEffect(Schema.fromJsonString(State, { space: 2 }))(intent).pipe(
+    Effect.map((content) => `${content}\n`),
+  );
 
 export function validateSources(
   sources: readonly SourceConfig[],
@@ -79,6 +86,9 @@ export function decodeSavedIntent(
     const ctx = { bundle: "selections", source };
     const state = yield* decode(ctx, State, yield* json(ctx, content, false));
     yield* validateSources(state.sources);
+    for (const { sources } of state.pending ?? []) {
+      yield* validateSources(sources);
+    }
     return state;
   });
 }

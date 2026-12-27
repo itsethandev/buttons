@@ -44,8 +44,15 @@ export async function setup(t: Parameters<typeof fixture>[0]): Promise<
   ) {
     const loaded = yield* f.load(selections);
     const resolved = yield* resolveInputs(loaded, {});
+    const previous = yield* loadPreviousIntent(f.project);
+    const pending = yield* Effect.forEach(previous?.pending ?? [], ({ sources, managed }) =>
+      f
+        .load(sources.flatMap((source) => source.bundles))
+        .pipe(Effect.map(({ bundles }) => ({ bundles, managed }))),
+    );
     return yield* planProject(f.project, resolved, {
-      managed: (yield* loadPreviousIntent(f.project))?.managed,
+      managed: previous?.managed,
+      pending,
       ...options,
     });
   });

@@ -1,5 +1,6 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { Effect, Schema } from "effect";
 
@@ -12,7 +13,12 @@ import {
   type FileChange,
   type FileState,
 } from "../../planning/index.ts";
-import { selectionFilename } from "../../policy/index.ts";
+import {
+  decodeSavedIntent,
+  encodeSavedIntent,
+  selectionFilename,
+  type SavedIntent,
+} from "../../policy/index.ts";
 import { nodeApplicationFileSystem } from "../adapters.ts";
 import { OperationError, type ApplicationFileSystem } from "../operations.ts";
 export interface ApplicationOptions {
@@ -112,16 +118,65 @@ export function applyPlan(
       });
     yield* validatePlan(plan, failure);
     const fileSystem = options.fileSystem ?? nodeApplicationFileSystem;
-    for (const file of ordered) {
+    const root = plan.snapshot.root;
+    const selection = ordered.find((file) => file.path === selectionFilename);
+    let recorded = selection?.before;
+    if (selection !== undefined) {
+      recorded = yield* recordAttempt(selection, ordered, { root, fileSystem }).pipe(
+        Effect.catch((cause) => reportFileFailure(cause, selection, root, failure)),
+      );
+    }
+    for (const planned of ordered) {
+      const file =
+        planned === selection && recorded !== undefined
+          ? { ...planned, before: recorded }
+          : planned;
       const currentOperation = operation(file);
-      yield* applyFile(file, { root: plan.snapshot.root, fileSystem, completed, failure }).pipe(
-        Effect.catch((cause) => reportFileFailure(cause, file, plan.snapshot.root, failure)),
+      yield* applyFile(file, { root, fileSystem, completed, failure }).pipe(
+        Effect.catch((cause) => reportFileFailure(cause, file, root, failure)),
       );
       completed.push(currentOperation);
       incomplete = incomplete.slice(1);
     }
     return { status: "completed", completed, incomplete, notes: plan.notes ?? [] };
   });
+}
+
+const readIntent = (state: FileState) =>
+  state.kind === "absent"
+    ? Effect.succeed<SavedIntent>({ schemaVersion: 2, sources: [] })
+    : decodeSavedIntent(Buffer.from(state.base64, "base64").toString());
+
+/** Before any file changes, save what this attempt may add beside the current selection. */
+function recordAttempt(
+  selection: FileChange,
+  changed: readonly FileChange[],
+  { root, fileSystem }: Pick<FileApplication, "root" | "fileSystem">,
+) {
+  return Effect.gen(function* () {
+    const { before, after } = selection;
+    const [current, { sources, managed = {} }] = yield* Effect.all([
+      readIntent(before),
+      readIntent(after),
+    ]);
+    const attempt = { sources, managed };
+    const pending = current.pending ?? [];
+    if (
+      after.kind === "absent" ||
+      !changed.some((file) => Object.values(managed[file.path] ?? {}).length > 0) ||
+      pending.some((earlier) => isDeepStrictEqual(earlier, attempt))
+    ) {
+      return before;
+    }
+    const content = yield* encodeSavedIntent({ ...current, pending: [...pending, attempt] });
+    const recorded = { ...after, base64: Buffer.from(content).toString("base64") };
+    yield* fileSystem.writeFile(
+      path.join(root, selection.path),
+      recorded,
+      before.kind === "absent",
+    );
+    return recorded;
+  }).pipe(Effect.mapError((cause) => new OperationError({ detail: cause.message })));
 }
 
 type Failure = (

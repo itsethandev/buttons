@@ -23,6 +23,19 @@
         }
       }
     },
+    "pending": {
+      "description": "What unfinished applications may have added to the project.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sources", "managed"],
+        "properties": {
+          "sources": { "$ref": "#/properties/sources" },
+          "managed": { "$ref": "#/properties/managed" }
+        }
+      }
+    },
     "sources": {
       "type": "array",
       "items": {

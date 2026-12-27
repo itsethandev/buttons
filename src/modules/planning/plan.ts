@@ -51,4 +51,9 @@ export interface PlanOptions {
   readonly managed?: SavedIntent["managed"];
   /** Previous pinned, input-bound declarations identify cleanup, including changed retained bundles. */
   readonly previousBundles?: readonly LoadedBundle[];
+  /** Unfinished applications, whose added items may already be in the project. */
+  readonly pending?: readonly {
+    readonly bundles: readonly LoadedBundle[];
+    readonly managed: NonNullable<SavedIntent["managed"]>;
+  }[];
 }

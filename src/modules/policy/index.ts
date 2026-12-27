@@ -14,6 +14,7 @@ export {
   qualifiedAnswers,
   validateSources,
   decodeSavedIntent,
+  encodeSavedIntent,
   loadPreviousIntent,
   selectionFilename,
   type Answer,
