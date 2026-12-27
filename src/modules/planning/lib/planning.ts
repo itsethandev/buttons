@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect";
 
 import { canonical, compare, json, jsonContent } from "../../policy/documents.ts";
 import {
-  State,
+  encodeSavedIntent,
   selectionFilename,
   type Ownership,
   type JsonValue,
@@ -20,7 +20,7 @@ import type {
   TargetSnapshot,
 } from "../plan.ts";
 import { collectFiles, composeTarget, orderedBundles, type Contribution } from "./composition.ts";
-import type { OwnershipChanges } from "./json-composition.ts";
+import type { Attempt, OwnershipChanges } from "./json-composition.ts";
 import { editJsonc } from "./jsonc.ts";
 import { PlanError } from "./plan-errors.ts";
 import { readTargetSnapshot } from "./target-snapshot.ts";
@@ -67,12 +67,22 @@ interface Target {
   readonly before: FileState;
   readonly current: Contribution | undefined;
   readonly prior: Contribution | undefined;
+  readonly attempts: readonly Attempt[];
 }
-function composeFile({ relative, before, current, prior }: Target, ownership: OwnershipChanges) {
+function composeFile(
+  { relative, before, current, prior, attempts }: Target,
+  ownership: OwnershipChanges,
+) {
   return Effect.gen(function* () {
-    const original = yield* decode(relative, before, (current ?? prior)?.file.format === "jsonc");
+    const format = (current?.file ?? prior?.file ?? attempts[0]?.file)?.format;
+    const original = yield* decode(relative, before, format === "jsonc");
     const output = yield* Effect.try({
-      try: () => composeTarget(original, ownership, current?.file, prior?.file),
+      try: () =>
+        composeTarget(original, ownership, {
+          current: current?.file,
+          prior: prior?.file,
+          attempts,
+        }),
       catch: (cause) =>
         Schema.is(PlanError)(cause)
           ? cause
@@ -85,7 +95,7 @@ function composeFile({ relative, before, current, prior }: Target, ownership: Ow
       return before;
     }
     let content = jsonContent(output);
-    if (before.kind === "file" && (current ?? prior)?.file.format === "jsonc") {
+    if (before.kind === "file" && format === "jsonc") {
       content = editJsonc(Buffer.from(before.base64, "base64").toString(), original, output);
       const parsed = yield* decode(relative, state(content, before, false), true);
       if (canonical(parsed) !== canonical(output)) {
@@ -103,7 +113,7 @@ function contributionState(
   target: Target,
   ownership: OwnershipChanges,
 ): Effect.Effect<FileState, PlanError> {
-  const { before, current, prior } = target;
+  const { before, current, prior, attempts } = target;
   if (current?.file.operation === "seed") {
     return Effect.succeed(
       before.kind === "absent"
@@ -114,10 +124,12 @@ function contributionState(
   if (current?.file.operation === "replace") {
     return Effect.succeed(state(current.file.content, before, current.file.executable));
   }
-  if (current?.file.operation === "compose" || prior?.file.operation === "compose") {
-    return composeFile(target, ownership);
+  if (current === undefined && prior?.file.operation === "replace") {
+    return Effect.succeed({ kind: "absent" });
   }
-  return Effect.succeed(prior?.file.operation === "replace" ? { kind: "absent" } : before);
+  return [current, prior, ...attempts].some((entry) => entry?.file.operation === "compose")
+    ? composeFile(target, ownership)
+    : Effect.succeed(before);
 }
 function applicable(entry: Contribution | undefined, exists: boolean, snapshot: TargetSnapshot) {
   const guard = entry?.file.unlessExists;
@@ -130,7 +142,18 @@ function planFiles(
   snapshot: TargetSnapshot,
   selected: ReadonlyMap<string, Contribution>,
   prior: ReadonlyMap<string, Contribution>,
-  { intent, previous }: { intent: ResolvedInputs["intent"]; previous: PlanOptions["managed"] },
+  {
+    intent,
+    previous,
+    pending,
+  }: {
+    intent: ResolvedInputs["intent"];
+    previous: PlanOptions["managed"];
+    pending: readonly {
+      readonly files: ReadonlyMap<string, Contribution>;
+      readonly managed: NonNullable<PlanOptions["managed"]>;
+    }[];
+  },
 ) {
   return Effect.gen(function* () {
     const files: FileChange[] = [];
@@ -154,9 +177,16 @@ function planFiles(
       const current = applicable(selected.get(relative), before.kind === "file", snapshot);
       const owned = previous?.[relative];
       const old = applicable(prior.get(relative), owned !== undefined, snapshot);
+      const attempts = pending.flatMap(({ files: attempted, managed: added }) => {
+        const entry = attempted.get(relative);
+        const ownership = added[relative];
+        return entry === undefined || ownership === undefined
+          ? []
+          : [{ file: entry.file, ownership }];
+      });
       const next: Record<string, Ownership> = {};
       const after = yield* contributionState(
-        { relative, before, current, prior: old },
+        { relative, before, current, prior: old, attempts },
         { previous: owned ?? {}, next },
       );
       // An empty record distinguishes an applied conditional file from an absent target.
@@ -168,14 +198,12 @@ function planFiles(
     const before = snapshot.files[selectionFilename];
     assert(before !== undefined);
     const saved = Object.keys(managed).length === 0 ? intent : { ...intent, managed };
-    const content = yield* Schema.encodeEffect(Schema.fromJsonString(State, { space: 2 }))(
-      saved,
-    ).pipe(
+    const content = yield* encodeSavedIntent(saved).pipe(
       Effect.mapError(
         (cause) => new PlanError({ source: selectionFilename, field: "$", detail: cause.message }),
       ),
     );
-    add(selectionFilename, before, state(`${content}\n`, before, false), [
+    add(selectionFilename, before, state(content, before, false), [
       "saved sources, selections, answers and ownership",
     ]);
     return files;
@@ -192,16 +220,30 @@ export function planProject(
     const previous = options.previousBundles ?? [];
     const currentFiles = yield* collectFiles(selected);
     const priorFiles = yield* collectFiles(previous);
+    const pending = yield* Effect.forEach(
+      options.pending ?? [],
+      ({ bundles: attempted, managed }) =>
+        collectFiles(attempted).pipe(
+          Effect.map((attemptedFiles) => ({ files: attemptedFiles, managed })),
+        ),
+    );
     const guards = [...currentFiles.values(), ...priorFiles.values()].flatMap(
       ({ file }) => file.unlessExists ?? [],
     );
     const paths = [
-      ...new Set([selectionFilename, ...guards, ...currentFiles.keys(), ...priorFiles.keys()]),
+      ...new Set([
+        selectionFilename,
+        ...guards,
+        ...currentFiles.keys(),
+        ...priorFiles.keys(),
+        ...pending.flatMap(({ managed }) => Object.keys(managed)),
+      ]),
     ].toSorted();
     const snapshot = yield* readTargetSnapshot(projectRoot, paths);
     const files = yield* planFiles(snapshot, currentFiles, priorFiles, {
       intent: resolved.intent,
       previous: options.managed,
+      pending,
     });
     const sources = resolved.policy.sources
       .toSorted((a, b) => compare(a.repository, b.repository))

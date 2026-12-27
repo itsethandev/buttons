@@ -49,7 +49,7 @@ Relative paths resolve from the current directory; config/output locations do no
 
 Plans are local, short-lived artifacts containing exact file contents. Review them and do not apply untrusted plans. Changed observed target files or executable runtime require a fresh plan. Pin both executable invocations to the same `ItsEthanDev/buttons#<full-commit-sha>` if needed. Policy commits are separately pinned in the config. Apply does not fetch newer policy.
 
-Application writes the reviewed files, then saves selections, pins and ownership. Failures retain completed work. Inspect the report and create a fresh plan to retry.
+Application writes the reviewed files, then saves selections, pins and ownership. Failures retain completed work and leave a `pending` entry in `.buttons.json`, which the next successful application clears. Inspect the report and create a fresh plan to retry.
 
 For headless updates, discover new commits and replace the intended source commits in the config. Preserve or explicitly revise bundle selections; removed or dependency-only selected IDs fail rather than silently disappear. To remove a source, omit it from the config; cleanup uses the previous saved source revisions. Never delete seeded project content as part of this cleanup.
 

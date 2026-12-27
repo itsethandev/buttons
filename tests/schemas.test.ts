@@ -6,7 +6,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { Effect } from "effect";
 
 import { decodeSavedIntent } from "../src/modules/policy/index.ts";
-import { json } from "./shared/assertions.ts";
+import { encodeJson, json } from "./shared/assertions.ts";
 
 const readSchema = (file: string) => Effect.promise(() => fs.readFile(`schemas/${file}`, "utf8"));
 const intent = {
@@ -28,6 +28,14 @@ it.effect(
       assert.ok(state !== undefined);
       assert.equal(state(intent), true, ajv.errorsText(state.errors));
       yield* decodeSavedIntent(encodedIntent);
+      const unfinished = {
+        ...intent,
+        pending: [
+          { sources: intent.sources, managed: { "config.json": { "/ignore": { items: [0] } } } },
+        ],
+      };
+      assert.equal(state(unfinished), true, ajv.errorsText(state.errors));
+      yield* decodeSavedIntent(encodeJson(unfinished));
       assert.equal(state({ integrations: [], automation: [] }), false);
       assert.equal(
         state({ ...intent, sources: [{ ...intent.sources[0], commit: "main" }] }),

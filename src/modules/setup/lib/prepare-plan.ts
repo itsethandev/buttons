@@ -62,15 +62,19 @@ export function prepareSetupPlan(options: {
 }): Effect.Effect<ChangePlan, BundleError | PlanError> {
   return Effect.gen(function* () {
     const resolved = yield* resolveInputs(options.policy, options.answers);
-    let previousBundles: LoadedPolicy["bundles"] = [];
-    if (options.previous !== undefined) {
-      const prior = yield* loadSources(options.previous.sources, options.sources);
-      previousBundles = (yield* resolveInputs(prior, qualifiedAnswers(options.previous.sources)))
-        .policy.bundles;
-    }
+    const load = (sources: readonly SourceConfig[]) =>
+      loadSources(sources, options.sources).pipe(
+        Effect.flatMap((policy) => resolveInputs(policy, qualifiedAnswers(sources))),
+        Effect.map(({ policy }) => policy.bundles),
+      );
+    const previousBundles = yield* load(options.previous?.sources ?? []);
+    const pending = yield* Effect.forEach(options.previous?.pending ?? [], ({ sources, managed }) =>
+      load(sources).pipe(Effect.map((bundles) => ({ bundles, managed }))),
+    );
     return yield* planProject(options.projectRoot, resolved, {
       managed: options.previous?.managed,
       previousBundles,
+      pending,
     });
   });
 }

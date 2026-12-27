@@ -44,7 +44,7 @@ it.effect(
     });
     assert.ok(error.report.incomplete.some((operation) => operation.path === "package.json"));
     assert.match(defined(error.report.retry), /fresh plan/);
-    assert.equal(yield* loadPreviousIntent(f.project), undefined);
+    assert.deepEqual((yield* loadPreviousIntent(f.project))?.sources, []);
     const retry = yield* f.plan();
     yield* applyPlan(retry, { approved: true });
     assert.equal(
@@ -208,7 +208,9 @@ it.effect(
               .writeFile(destination, state, create)
               .pipe(
                 Effect.andThen(
-                  Effect.fail(new OperationError({ detail: "failure after file was written" })),
+                  destination.endsWith(selectionFilename)
+                    ? Effect.void
+                    : Effect.fail(new OperationError({ detail: "failure after file was written" })),
                 ),
               ),
         },
@@ -221,5 +223,66 @@ it.effect(
       defined(plan.files.find((file) => file.path === ".oxfmtrc.json")).after,
     );
     assert.ok(error.report.incomplete.some((entry) => entry.path === ".oxfmtrc.json"));
+  }),
+);
+it.effect(
+  "abandoning unfinished attempts removes every item they added and keeps values they never replaced",
+  Effect.fnUntraced(function* (t: TestContext) {
+    const f = yield* Effect.promise(() => setup(t));
+    const project = { ignore: ["local"], rule: "project" };
+    yield* Effect.promise(() => f.put("config.json", project));
+    for (const [id, value] of [
+      ["one", { ignore: ["one"] }],
+      ["two", { ignore: ["two"], rule: "policy" }],
+    ] as const) {
+      yield* Effect.promise(() => f.add(id, { name: id, requires: [] }));
+      yield* Effect.promise(() => f.write(`${id}/files/config.json`, value));
+      yield* Effect.promise(() =>
+        f.add(id, {
+          requires: [],
+          files: [
+            {
+              source: "files/config.json",
+              target: "config.json",
+              operation: "compose",
+              format: "json",
+              fields: { "/ignore": { merge: "append-unique" } },
+            },
+          ],
+        }),
+      );
+    }
+    const read = () =>
+      Effect.promise(async () =>
+        json(await fs.readFile(path.join(f.project, "config.json"), "utf8")),
+      );
+    // The first attempt writes config.json but can't save. The second can't write config.json.
+    for (const [id, failing] of [
+      ["one", (writes: number) => writes === 3],
+      ["two", (writes: number) => writes === 2],
+    ] as const) {
+      let writes = 0;
+      yield* failure(
+        applyPlan(yield* f.plan([id]), {
+          approved: true,
+          fileSystem: {
+            ...nodeApplicationFileSystem,
+            writeFile: (...write) => {
+              writes += 1;
+              return failing(writes)
+                ? Effect.fail(new OperationError({ detail: "disk full" }))
+                : nodeApplicationFileSystem.writeFile(...write);
+            },
+          },
+        }),
+      );
+      assert.deepEqual(yield* read(), { ...project, ignore: ["local", "one"] });
+    }
+    yield* applyPlan(yield* f.plan([]), { approved: true });
+    assert.deepEqual(yield* read(), project);
+    assert.deepEqual(yield* loadPreviousIntent(f.project), {
+      schemaVersion: 2,
+      sources: [{ ...f.config([]) }],
+    });
   }),
 );

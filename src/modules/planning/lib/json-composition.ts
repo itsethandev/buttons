@@ -56,6 +56,11 @@ export interface OwnershipChanges {
   readonly previous: Readonly<Record<string, Ownership>>;
   readonly next: Record<string, Ownership>;
 }
+/** Items an unfinished application may have added. They were absent when it was planned. */
+export interface Attempt {
+  readonly file: NativeFile;
+  readonly ownership: Readonly<Record<string, Ownership>>;
+}
 const indexed = (
   value: JsonValue,
   fields: NativeFile["fields"],
@@ -110,6 +115,8 @@ interface Cleanup {
   readonly ownership: OwnershipChanges;
   readonly prior: NativeFile;
   readonly current: NativeFile | undefined;
+  /** An unfinished application may not have replaced a field, so its value may be the project's. */
+  readonly itemsOnly?: boolean;
 }
 function subtractObject(target: JsonObject, prior: JsonObject, context: Cleanup, at: string) {
   const result: Record<string, JsonValue> = { ...target };
@@ -175,7 +182,7 @@ function subtract(
     return target;
   }
   if (settings?.merge === undefined) {
-    return undefined;
+    return context.itemsOnly === true ? target : undefined;
   }
   return withdraw(
     target,
@@ -286,11 +293,40 @@ function composing(
 ): file is NativeFile & { readonly format: "json" | "jsonc"; readonly value: JsonValue } {
   return file?.operation === "compose" && file.format !== "text";
 }
+function withdrawAttempts(
+  target: JsonValue,
+  attempts: readonly Attempt[],
+  current: NativeFile | undefined,
+  owned: OwnershipChanges["previous"],
+) {
+  let remaining = target;
+  const previous = { ...owned };
+  for (const { file, ownership } of attempts) {
+    if (!composing(file)) {
+      continue;
+    }
+    const context = { prior: file, current, ownership: { previous: ownership, next: {} } };
+    remaining = subtract(remaining, file.value, { ...context, itemsOnly: true }) ?? {};
+    for (const [at, { created }] of Object.entries(ownership)) {
+      if (created === true) {
+        previous[at] = { ...previous[at], created };
+      }
+    }
+  }
+  return { remaining, previous };
+}
 export function composeTarget(
   target: JsonValue,
   ownership: OwnershipChanges,
-  current?: NativeFile,
-  prior?: NativeFile,
+  {
+    current,
+    prior,
+    attempts,
+  }: {
+    readonly current: NativeFile | undefined;
+    readonly prior: NativeFile | undefined;
+    readonly attempts: readonly Attempt[];
+  },
 ): JsonObject {
   if (!isObject(target)) {
     return conflict(
@@ -299,15 +335,17 @@ export function composeTarget(
       "Compose requires an object target",
     );
   }
-  let result: JsonValue = target;
   if (composing(current)) {
     checkStructure(target, current.value, current);
   }
+  const { remaining, previous } = withdrawAttempts(target, attempts, current, ownership.previous);
+  let result = remaining;
+  const combined = { previous, next: ownership.next };
   if (composing(prior)) {
-    result = subtract(result, prior.value, { prior, current, ownership }) ?? {};
+    result = subtract(result, prior.value, { prior, current, ownership: combined }) ?? {};
   }
   if (composing(current)) {
-    result = overlay(result, current.value, { file: current, ownership });
+    result = overlay(result, current.value, { file: current, ownership: combined });
   }
   if (!isObject(result)) {
     return conflict(current?.source ?? "target", "$", "Compose contributions must be objects");

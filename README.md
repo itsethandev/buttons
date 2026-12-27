@@ -45,7 +45,7 @@ Sources are cached by repository and commit under `$XDG_CACHE_HOME/buttons/polic
 
 Policy declares ownership explicitly: seeded files and fields are created only if absent and left behind on removal; composed fields can be seeded or policy-managed; replacement files are managed in full and proposed for deletion on removal. Direct edits within managed content may be overwritten. Inspect the Git diff and restore exceptions as needed. No override file or edit tracking is required.
 
-Application is not transactional. Failures leave completed changes in place and report partial state. Buttons saves `.buttons.json` after the other file changes succeed. Inspect failures and build a fresh plan before retrying.
+Application is not transactional. Failures leave completed changes in place and report partial state. Buttons records what an attempt will add to `.buttons.json` before changing other files, then saves the new selection after they all succeed. A fresh plan can therefore finish the work, and removal still finds what a failed attempt added. Inspect failures and build a fresh plan before retrying.
 
 For unattended use, see [headless setup](docs/headless.md). For policy authoring, see [customize policy](docs/customize-policy.md).
 
