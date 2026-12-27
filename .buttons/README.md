@@ -15,3 +15,8 @@ Buttons maintains these guides from the policies pinned in `.buttons.json`.
 
 - [Run the unit suite](guides/itsethandev/buttons/vitest/unit-tests.md)
 - [Keep integration tests manual](guides/itsethandev/buttons/vitest/integration-tests.md)
+
+## TanStack Oracles
+
+- [Check stateful rules with an oracle](guides/itsethandev/buttons/tanstack-oracles/oracle-tests.md)
+- [Run Effect programs in an oracle driver](guides/itsethandev/buttons/tanstack-oracles/effect-drivers.md)

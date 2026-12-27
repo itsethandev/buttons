@@ -3,13 +3,14 @@
   "sources": [
     {
       "repository": "itsethandev/buttons",
-      "commit": "315bf3b1a624c006f7cefc1e023843329079dee4",
+      "commit": "0e3838628521cd7dce53b3fc542d71c4ee133b23",
       "bundles": [
         "dependency-cruiser",
         "effect",
         "github-actions",
         "husky",
         "node",
+        "tanstack-oracles",
         "typescript",
         "vitest"
       ],
@@ -117,7 +118,8 @@
         "created": true,
         "items": [
           0,
-          1
+          1,
+          2
         ]
       },
       "/ignorePatterns": {
@@ -133,6 +135,12 @@
         ]
       },
       "/extends": {
+        "created": true,
+        "items": [
+          0
+        ]
+      },
+      "/jsPlugins": {
         "created": true,
         "items": [
           0
