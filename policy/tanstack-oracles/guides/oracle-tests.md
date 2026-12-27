@@ -68,29 +68,16 @@ oracleProperty<Action[], number[]>({
 });
 ````
 
-- **`law`** states the promise. Take it from a requirement or a maintainer's decision, not from what the code currently does.
+- **`law`** states the promise. Take it from a requirement or a maintainer's decision, not from what the code currently does. `authority` says who made that decision or links to where it is recorded, such as a decision record.
 - **`histories`** are the sequences of actions to try. `arbitrary` generates them, and `fixed` lists specific ones to run every time.
 - **`model`** computes the expected result without importing the code it checks.
 - **`driver`** calls the module's public entry point and records what a caller sees.
 - **`calibrations`** prove that `check` rejects a known wrong answer.
 - **`owns`** lists the source files for the gap check. Update these paths when you move a file.
 
-## Make law changes visible
-
-Laws record what people decided the product must do. They can change when the product should, as long as the change is easy to see.
-
-- **Before changing behavior:** Read the laws in the module's `*.oracle.test.ts` files. Check `authority` for who made each decision or where it is recorded.
-- **While planning:** List the laws the plan adds, changes or removes. Before changing or removing one, quote it and confirm with the user that they intend to change that behavior.
-- **While implementing:** If a law turns out to need a change, use your judgment and keep working. When you finish, show the user the old and new law and explain why it changed.
-- **In the PR:** List every law added, changed or removed, with the reason.
-
-Treat a change to a model, check, history or limit the same way when it makes a law enforce less, even if `statement` stays the same.
-
-Use laws for behavior an oracle can check. Record broader choices, such as an architecture tradeoff, in a decision record. If a law follows from one, cite it in `authority`.
-
 ## Fix a random failure
 
-Each run repeats the fixed seeds and tries one new random seed, so CI can find a bug that the current change didn't cause. Run the `Replay:` command from the failure to reproduce it. Fix the bug and add the counterexample to `histories.fixed`. If the code is right, correct the model or [change the law](#make-law-changes-visible). Don't rerun CI to clear the failure.
+Each run repeats the fixed seeds and tries one new random seed, so CI can find a bug that the current change didn't cause. Run the `Replay:` command from the failure to reproduce it. Fix the bug and add the counterexample to `histories.fixed`. If the code is right, correct the model or change the law. Don't rerun CI to clear the failure.
 
 ## Find what an oracle misses
 
